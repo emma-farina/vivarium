@@ -1,0 +1,1895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Vivarium — animal pipeline tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
+<style>
+  :root{
+    --ink:#1B2420; --paper:#EFF1EC; --panel:#FFFFFF; --panel-2:#F5F6F3; --line:#D8DCD4;
+    --muted:#6B756C; --primary:#2E4C3D; --primary-ink:#FFFFFF; --danger:#A6403A;
+    --c1:#A6403A; --c2:#B8862E; --c3:#7B4B94; --c4:#2C7A8C; --c5:#4A5568; --c6:#9C4A6B;
+    --radius-sm:4px; --radius-md:8px;
+    --font-ui:'IBM Plex Sans',system-ui,sans-serif;
+    --font-mono:'IBM Plex Mono',ui-monospace,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --ink:#E9EDE7; --paper:#12160F1a; --paper:#141813; --panel:#1C211D; --panel-2:#20261F; --line:#2B322C;
+      --muted:#93A092; --primary:#6FBF95; --primary-ink:#0D120E; --danger:#D9756D;
+      --c1:#D9756D; --c2:#D9A85B; --c3:#B489CE; --c4:#63B9CC; --c5:#8793A6; --c6:#C97FA0;
+    }
+  }
+  :root[data-theme="dark"]{
+    --ink:#E9EDE7; --paper:#141813; --panel:#1C211D; --panel-2:#20261F; --line:#2B322C;
+    --muted:#93A092; --primary:#6FBF95; --primary-ink:#0D120E; --danger:#D9756D;
+    --c1:#D9756D; --c2:#D9A85B; --c3:#B489CE; --c4:#63B9CC; --c5:#8793A6; --c6:#C97FA0;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-ui);font-size:14px;line-height:1.45;}
+  #app{min-height:100vh;display:flex;flex-direction:column;}
+  .topbar{display:flex;align-items:center;gap:18px;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap;}
+  .brand{font-weight:600;font-size:16px;display:flex;align-items:center;gap:8px;white-space:nowrap;}
+  .brand .dot{color:var(--muted);font-weight:400;font-size:12px;font-family:var(--font-mono);}
+  .tabs{display:flex;gap:2px;background:var(--panel-2);border:1px solid var(--line);border-radius:var(--radius-md);padding:2px;}
+  .tab{border:none;background:transparent;padding:7px 14px;border-radius:6px;cursor:pointer;font:inherit;color:var(--muted);font-weight:500;}
+  .tab.active{background:var(--primary);color:var(--primary-ink);}
+  .header-actions{margin-left:auto;display:flex;gap:8px;align-items:center;}
+  .btn-primary,.btn-ghost,.btn-danger,.btn-line{font:inherit;font-weight:500;cursor:pointer;border-radius:var(--radius-sm);padding:8px 14px;border:1px solid transparent;}
+  .btn-primary{background:var(--primary);color:var(--primary-ink);}
+  .btn-primary:hover{opacity:.9;}
+  .btn-ghost{background:transparent;color:var(--ink);border-color:var(--line);}
+  .btn-ghost:hover{background:var(--panel-2);}
+  .btn-line{background:var(--panel);color:var(--ink);border-color:var(--line);}
+  .btn-line:hover{background:var(--panel-2);}
+  .btn-danger{background:transparent;color:var(--danger);border-color:var(--danger);}
+  .btn-danger:hover{background:var(--danger);color:#fff;}
+  .btn-sm{padding:5px 10px;font-size:12.5px;}
+  main{flex:1;padding:20px;max-width:1200px;width:100%;margin:0 auto;}
+  .toolbar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap;}
+  .pill-row{display:flex;gap:6px;flex-wrap:wrap;}
+  .pill{border:1px solid var(--line);background:var(--panel);padding:5px 12px;border-radius:999px;font-size:12.5px;cursor:pointer;color:var(--muted);}
+  .pill.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+  input[type=text],input[type=date],input[type=number],input[type=email],input[type=password],select,textarea{
+    font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--panel);color:var(--ink);width:100%;
+  }
+  textarea{resize:vertical;min-height:60px;}
+  label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px;font-weight:500;}
+  .field{margin-bottom:12px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden;}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);}
+  th{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600;background:var(--panel-2);}
+  th.sortable{cursor:pointer;user-select:none;}
+  th.sortable:hover{color:var(--ink);}
+  tbody tr{cursor:pointer;}
+  tbody tr:hover{background:var(--panel-2);}
+  tbody tr:last-child td{border-bottom:none;}
+  .mono{font-family:var(--font-mono);}
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:500;}
+  .badge-alive{background:rgba(46,124,61,.15);color:var(--primary);}
+  .badge-sacrificed{background:rgba(107,117,108,.18);color:var(--muted);}
+  .badge-dead{background:rgba(166,64,58,.15);color:var(--danger);}
+  .badge-action{background:rgba(184,134,46,.18);color:var(--c2);}
+  .badge-waiting{background:rgba(107,117,108,.12);color:var(--muted);}
+  .badge-actiondone{background:rgba(46,124,61,.15);color:var(--primary);}
+  .badge-yes{background:rgba(46,124,61,.15);color:var(--primary);}
+  .badge-no{background:rgba(166,64,58,.15);color:var(--danger);}
+  .stagebar{display:flex;gap:3px;align-items:center;}
+  .seg{width:18px;height:7px;border-radius:2px;background:var(--line);}
+  .stage-label{font-size:12px;color:var(--muted);margin-left:8px;white-space:nowrap;}
+  .empty{padding:50px 20px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--radius-md);background:var(--panel);}
+  .empty h3{color:var(--ink);margin:0 0 6px;font-size:16px;}
+  /* board */
+  .board{display:flex;gap:14px;align-items:flex-start;overflow-x:auto;padding-bottom:8px;}
+  .column{flex:1 0 260px;min-width:260px;background:var(--panel-2);border:1px solid var(--line);border-radius:var(--radius-md);padding:10px;min-height:120px;}
+  .column h4{margin:2px 6px 10px;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);display:flex;justify-content:space-between;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px;margin-bottom:8px;cursor:grab;}
+  .card:active{cursor:grabbing;}
+  .card .title{font-weight:600;margin-bottom:6px;}
+  .card .meta{display:flex;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);align-items:center;}
+  .prio{width:7px;height:7px;border-radius:50%;display:inline-block;}
+  .prio-high{background:var(--c1);} .prio-medium{background:var(--c2);} .prio-low{background:var(--c5);}
+  .dragover{outline:2px dashed var(--primary);outline-offset:-4px;}
+  /* cohorts */
+  .cohort-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-md);padding:16px;margin-bottom:12px;}
+  .cohort-card h3{margin:0 0 4px;}
+  .cohort-card .desc{color:var(--muted);margin-bottom:10px;}
+  .stage-chip-row{display:flex;flex-wrap:wrap;gap:6px;}
+  .stage-chip{padding:4px 10px;border-radius:6px;font-size:12px;font-family:var(--font-mono);color:#fff;}
+  /* team */
+  .team-list{display:flex;flex-wrap:wrap;gap:8px;}
+  .team-chip{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);padding:6px 10px;border-radius:999px;}
+  .team-chip button{border:none;background:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;}
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(20,24,19,.45);display:flex;align-items:flex-start;justify-content:center;padding:5vh 16px;overflow-y:auto;z-index:50;}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-md);width:100%;max-width:520px;padding:20px;}
+  .modal.wide{max-width:640px;}
+  .modal h2{margin-top:0;font-size:17px;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+  .modal-close{float:right;border:none;background:none;font-size:18px;cursor:pointer;color:var(--muted);}
+  /* detail panel */
+  .detail-header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .pipeline-track{display:flex;flex-direction:column;gap:0;margin:16px 0;}
+  .pstep{display:flex;gap:10px;padding:8px 0;position:relative;}
+  .pstep .knob{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);background:var(--panel);flex-shrink:0;margin-top:2px;}
+  .pstep.done .knob{background:var(--primary);border-color:var(--primary);}
+  .pstep.current .knob{border-color:var(--primary);}
+  .pstep .line{position:absolute;left:6px;top:20px;bottom:-8px;width:1px;background:var(--line);}
+  .pstep:last-child .line{display:none;}
+  .pstep .name{font-weight:500;}
+  .pstep.current .name{color:var(--primary);}
+  .pstep .when{font-size:11.5px;color:var(--muted);font-family:var(--font-mono);}
+  .pdate{font-size:11.5px;color:var(--muted);font-family:var(--font-mono);cursor:pointer;display:inline-block;margin-top:2px;}
+  .pdate:hover{color:var(--primary);text-decoration:underline;}
+  .pdate.unset{opacity:.6;}
+  input.pdate-input{width:auto;padding:2px 6px;font-size:11.5px;margin-top:2px;}
+  .history-item{border-top:1px solid var(--line);padding:8px 0;font-size:13px;}
+  .history-item .when{font-size:11px;color:var(--muted);font-family:var(--font-mono);}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:9px 16px;border-radius:999px;font-size:13px;z-index:80;}
+  .subtle{color:var(--muted);font-size:12.5px;}
+  .banner{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--radius-md);padding:10px 14px;margin-bottom:14px;font-size:13px;color:var(--muted);}
+  a{color:var(--primary);}
+  ::selection{background:var(--primary);color:var(--primary-ink);}
+  /* login */
+  .unauth .topbar{display:none;}
+  .login-card{max-width:360px;margin:12vh auto 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-md);padding:24px;}
+  .login-card h2{margin:0 0 4px;font-size:20px;}
+  .login-msg{min-height:20px;font-size:12.5px;color:var(--danger);margin-bottom:8px;}
+  .login-msg.info{color:var(--muted);}
+  /* recordings */
+  .rec-wrap{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;margin-bottom:18px;align-items:start;}
+  .rcal,.rpanel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-md);padding:12px;}
+  .rcal-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .rcal-head h3{margin:0;font-size:15px;flex:1;}
+  .rgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;}
+  .rdow{font-size:11px;color:var(--muted);text-transform:uppercase;text-align:center;padding:2px;}
+  .rcell{min-height:84px;border:1px solid var(--line);border-radius:6px;padding:4px;cursor:pointer;background:var(--panel-2);overflow:hidden;}
+  .rcell:hover{border-color:var(--muted);}
+  .rcell.blank{background:transparent;border-color:transparent;cursor:default;}
+  .rcell.today{border-color:var(--primary);}
+  .rcell.sel{outline:2px solid var(--primary);outline-offset:-2px;}
+  .rnum{font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:2px;display:flex;justify-content:space-between;align-items:center;}
+  .rcell.today .rnum{color:var(--primary);}
+  .rchip{display:block;font-family:var(--font-mono);font-size:10px;padding:1px 4px;border-radius:3px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--line);color:var(--ink);}
+  .rchip.done{background:rgba(46,124,61,.18);color:var(--primary);}
+  .rchip.over{background:rgba(166,64,58,.18);color:var(--danger);}
+  .rchip.due{background:rgba(184,134,46,.24);color:var(--c2);}
+  .rmore{font-size:10px;color:var(--muted);}
+  .rcnt{display:inline-block;min-width:16px;text-align:center;border-radius:999px;font-size:10px;padding:0 4px;background:var(--line);color:var(--ink);}
+  .rcnt.over{background:rgba(166,64,58,.2);color:var(--danger);}
+  .rcnt.due{background:rgba(184,134,46,.28);color:var(--c2);}
+  .rcnt.done{background:rgba(46,124,61,.2);color:var(--primary);}
+  .rchk{width:16px;height:16px;accent-color:var(--primary);flex-shrink:0;cursor:pointer;}
+  .rrow:hover{background:var(--panel-2);}
+  .rrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);flex-wrap:wrap;}
+  .tchip{font:inherit;font-family:var(--font-mono);font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;margin:0 3px 3px 0;}
+  .tchip:hover{border-color:var(--primary);}
+  .tchip.done{background:rgba(46,124,61,.15);border-color:transparent;color:var(--primary);}
+  .tchip.over{border-color:var(--danger);color:var(--danger);}
+  .tchip.due{background:rgba(184,134,46,.22);border-color:transparent;color:var(--c2);font-weight:600;}
+  .tchip.extra{border-style:dashed;}
+  @media (max-width:900px){ .rec-wrap{grid-template-columns:1fr;} }
+  @media (max-width:640px){ .rchip,.rmore{display:none;} .rcell{min-height:46px;} }
+  @media (max-width:640px){
+    .row2{grid-template-columns:1fr;}
+    table, thead, tbody, th, td, tr{display:block;}
+    thead{display:none;}
+    tbody tr{border-bottom:1px solid var(--line);padding:8px 0;}
+    td{border-bottom:none;padding:4px 12px;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">🐭 Vivarium <span class="dot" id="syncState">connecting…</span></div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-view="animals">Animals</button>
+      <button class="tab" data-view="cohorts">Cohorts</button>
+      <button class="tab" data-view="upcoming">Upcoming</button>
+      <button class="tab" data-view="recordings">Recordings</button>
+      <button class="tab" data-view="board">Board</button>
+      <button class="tab" data-view="team">Team</button>
+    </nav>
+    <div class="header-actions">
+      <button class="btn-primary btn-sm" id="primaryAction">+ New animal</button>
+      <button class="btn-ghost btn-sm" id="whoami">···</button>
+      <button class="btn-ghost btn-sm" id="signOut">Sign out</button>
+    </div>
+  </header>
+  <main id="viewRoot"></main>
+</div>
+<div id="modalRoot"></div>
+<div id="confirmRoot"></div>
+<div id="toast" hidden></div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- tiny state ----------
+  var state = { view:'animals', cohorts:[], animals:[], tasks:[], team:[], me:'', dbReady:false, filterCohorts:[], sortBy:null, sortDir:1, animalSearch:'',
+    filterStatus:'all', filterAction:'all', filterIncluded:'all',
+    recCohorts:[], recMonth:null, recSel:null, role:'', userEmail:'' };
+  var db = null;
+  var unsub = [];
+
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+  state.me = lsGet('vivarium_name') || '';
+
+  function toast(msg){
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ t.hidden = true; }, 2600);
+  }
+
+  function esc(s){
+    return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function fmtDate(iso){
+    if(!iso) return '—';
+    try{ var d = new Date(iso); return d.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}); }catch(e){ return iso; }
+  }
+  function fmtDateTime(iso){
+    if(!iso) return '—';
+    try{ var d = new Date(iso); return d.toLocaleDateString(undefined,{month:'short',day:'numeric'}) + ' · ' + d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}); }catch(e){ return iso; }
+  }
+  var STAGE_COLORS = ['c1','c2','c3','c4','c5','c6'];
+  function stageColor(i){ return 'var(--' + STAGE_COLORS[i % STAGE_COLORS.length] + ')'; }
+
+  function cohortById(id){ return state.cohorts.find(function(c){ return c.id===id; }); }
+  // Tri-state action flag: 'waiting' | 'needed' | 'done'. Falls back to the old
+  // boolean actionNeeded field for animals saved before this existed.
+  function actionStatusOf(a){ return a.actionStatus || (a.actionNeeded ? 'needed' : 'waiting'); }
+  // Whether the animal is a good candidate to include in results — defaults to
+  // yes (animals count until deliberately excluded), also covers animals
+  // saved before this field existed.
+  function includedOf(a){ return a.included || 'yes'; }
+  // The earliest date recorded anywhere on the animal's timeline — i.e. when
+  // it effectively started, even if it was enrolled mid-pipeline. Falls back
+  // to when the record was created if no phase has a date yet.
+  function startDateOf(a){
+    var dates = a.stageDates ? Object.keys(a.stageDates).map(function(k){ return a.stageDates[k]; }).filter(Boolean) : [];
+    if(dates.length) return dates.sort()[0];
+    return a.createdAt ? a.createdAt.slice(0,10) : '';
+  }
+  function teamOptions(selected){
+    var opts = '<option value="">Unassigned</option>';
+    state.team.forEach(function(n){
+      opts += '<option value="'+esc(n)+'"'+(n===selected?' selected':'')+'>'+esc(n)+'</option>';
+    });
+    return opts;
+  }
+  function cohortOptions(selected){
+    if(!state.cohorts.length) return '<option value="">No cohorts yet</option>';
+    return state.cohorts.slice().sort(function(a,b){ return a.name.localeCompare(b.name, undefined, {sensitivity:'base'}); }).map(function(c){
+      return '<option value="'+c.id+'"'+(c.id===selected?' selected':'')+'>'+esc(c.name)+'</option>';
+    }).join('');
+  }
+
+  // ---------- Supabase: data layer + login ----------
+  var SUPABASE_URL = 'https://yqajzwsnbttyxsseezbz.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_AhB957M01VCu8hPewg9LNg_bsfmDU9g';
+  var sb = null, currentUid = null;
+
+  // A small adapter that gives the app the same collection/doc/onSnapshot API it
+  // always used, backed by one Supabase table ("docs") with live updates.
+  function makeDb(sb, role){
+    var cache = {}, queued = {};
+    function isObj(x){ return x && typeof x === 'object' && !Array.isArray(x); }
+    function deepMerge(a, b){
+      if(!isObj(a) || !isObj(b)) return b;
+      var out = Object.assign({}, a);
+      Object.keys(b).forEach(function(k){ out[k] = (isObj(a[k]) && isObj(b[k])) ? deepMerge(a[k], b[k]) : b[k]; });
+      return out;
+    }
+    function rid(){
+      var c = 'abcdefghijklmnopqrstuvwxyz0123456789', s = '', arr = new Uint8Array(20);
+      crypto.getRandomValues(arr);
+      for(var i=0;i<20;i++) s += c[arr[i] % 36];
+      return s;
+    }
+    function clean(o){ return JSON.parse(JSON.stringify(o)); }
+    function ent(path){ return cache[path] || (cache[path] = { loaded:false, loading:null, docs:{}, ls:[] }); }
+    function snapOf(path, order){
+      var e = cache[path], ids = Object.keys(e.docs);
+      if(order){
+        ids.sort(function(x, y){
+          var a = e.docs[x][order.f], b = e.docs[y][order.f];
+          a = a == null ? '' : a; b = b == null ? '' : b;
+          var c = a < b ? -1 : (a > b ? 1 : 0);
+          return order.d === 'desc' ? -c : c;
+        });
+      }
+      return { docs: ids.map(function(id){ return { id:id, data:function(){ return e.docs[id]; } }; }) };
+    }
+    function emit(path){
+      if(queued[path]) return;
+      queued[path] = setTimeout(function(){
+        delete queued[path];
+        var e = cache[path];
+        if(!e || !e.loaded) return;
+        e.ls.slice().forEach(function(l){ try{ l.cb(snapOf(path, l.order)); }catch(err){ console.error(err); } });
+      }, 0);
+    }
+    function load(path, force){
+      var e = ent(path);
+      if(e.loaded && !force) return Promise.resolve();
+      if(e.loading && !force) return e.loading;
+      var fresh = {};
+      function page(from){
+        return sb.from('docs').select('id,data').eq('collection', path).order('id').range(from, from + 999).then(function(r){
+          if(r.error) throw r.error;
+          r.data.forEach(function(row){ fresh[row.id] = row.data; });
+          if(r.data.length === 1000) return page(from + 1000);
+        });
+      }
+      e.loading = page(0).then(function(){ e.docs = fresh; e.loaded = true; e.loading = null; emit(path); },
+        function(err){ e.loading = null; throw err; });
+      return e.loading;
+    }
+    function reloadAll(){
+      Object.keys(cache).forEach(function(p){ if(cache[p].loaded) load(p, true).catch(function(){}); });
+    }
+    function applyLocal(kind, path, id, data){
+      var e = cache[path];
+      if(!e || !e.loaded) return;
+      if(kind === 'delete') delete e.docs[id];
+      else if(kind === 'merge') e.docs[id] = deepMerge(e.docs[id] || {}, data);
+      else e.docs[id] = data;
+      emit(path);
+    }
+    var firstSub = true;
+    var channel = sb.channel('vivarium-docs').on('postgres_changes', { event:'*', schema:'public', table:'docs' }, function(p){
+      var row = p.eventType === 'DELETE' ? p.old : p.new;
+      if(!row) return;
+      var e = cache[row.collection];
+      if(!e || !e.loaded) return;
+      if(p.eventType === 'DELETE') delete e.docs[row.id]; else e.docs[row.id] = row.data;
+      emit(row.collection);
+    }).subscribe(function(status){
+      if(status === 'SUBSCRIBED'){ if(!firstSub) reloadAll(); firstSub = false; }
+    });
+
+    function guard(){ return role === 'viewer' ? Promise.reject(new Error('view-only access')) : null; }
+    function chk(r){
+      if(r && r.error){ var er = new Error(r.error.message || 'save failed'); er.code = r.error.code; throw er; }
+      return r;
+    }
+    function listen(path, l, errcb){
+      var e = ent(path);
+      e.ls.push(l);
+      if(e.loaded) setTimeout(function(){ if(e.ls.indexOf(l) !== -1) l.cb(snapOf(path, l.order)); }, 0);
+      else load(path).catch(function(err){ if(errcb) errcb(err); });
+      return function(){
+        var i = e.ls.indexOf(l);
+        if(i !== -1) e.ls.splice(i, 1);
+        if(!e.ls.length && path.indexOf('/') !== -1 && cache[path] === e) delete cache[path];
+      };
+    }
+    function writeSet(path, id, data){
+      var d = clean(data);
+      return guard() || sb.from('docs').upsert({ collection:path, id:id, data:d }).then(chk).then(function(){ applyLocal('set', path, id, d); });
+    }
+    function writeUpdate(path, id, patch){
+      var p = clean(patch);
+      return guard() || sb.rpc('doc_update', { p_collection:path, p_id:id, p_patch:p }).then(chk).then(function(){ applyLocal('merge', path, id, p); });
+    }
+    function writeDelete(path, id){
+      return guard() || sb.from('docs').delete().eq('collection', path).eq('id', id).select('id').then(chk).then(function(r){
+        if(!r.data || !r.data.length) throw new Error('not allowed, or already deleted');
+        applyLocal('delete', path, id);
+        var prefix = path + '/' + id + '/';
+        Object.keys(cache).forEach(function(k){ if(k.indexOf(prefix) === 0) delete cache[k]; });
+        return sb.from('docs').delete().like('collection', prefix + '%').then(chk);
+      });
+    }
+    function docRef(full){
+      var i = full.lastIndexOf('/'), coll = full.slice(0, i), id = full.slice(i + 1);
+      function view(){ var d = (cache[coll] && cache[coll].docs[id]); return { exists: d !== undefined, data:function(){ return d; } }; }
+      return {
+        onSnapshot:function(cb, errcb){ return listen(coll, { cb:function(){ cb(view()); }, order:null }, errcb); },
+        get:function(){ return load(coll).then(view); },
+        set:function(data){ return writeSet(coll, id, data); },
+        update:function(patch){ return writeUpdate(coll, id, patch); },
+        delete:function(){ return writeDelete(coll, id); }
+      };
+    }
+    function colRef(path, order){
+      return {
+        orderBy:function(f, d){ return colRef(path, { f:f, d:d || 'asc' }); },
+        onSnapshot:function(cb, errcb){ return listen(path, { cb:cb, order:order }, errcb); },
+        get:function(){ return load(path).then(function(){ return snapOf(path, order); }); },
+        add:function(data){ var id = rid(); return Promise.resolve(writeSet(path, id, data)).then(function(){ return { id:id }; }); },
+        doc:function(id){ return docRef(path + '/' + id); }
+      };
+    }
+    function bulkUpsert(rows){
+      if(role !== 'admin') return Promise.reject(new Error('only admins can import'));
+      var chain = Promise.resolve();
+      for(var i=0;i<rows.length;i+=300){
+        (function(chunk){ chain = chain.then(function(){ return sb.from('docs').upsert(chunk).then(chk); }); })(rows.slice(i, i + 300));
+      }
+      return chain.then(reloadAll);
+    }
+    return { collection:function(p){ return colRef(p, null); }, doc:docRef, bulkUpsert:bulkUpsert, reloadAll:reloadAll,
+      close:function(){ try{ sb.removeChannel(channel); }catch(e){} } };
+  }
+
+  function setUnauth(on){ document.body.classList.toggle('unauth', !!on); }
+  function teardown(){
+    unsub.forEach(function(f){ try{ f(); }catch(e){} });
+    unsub = [];
+    if(db && db.close) db.close();
+    db = null; currentUid = null;
+    state.cohorts = []; state.animals = []; state.tasks = []; state.team = []; state.role = '';
+  }
+  function showLogin(msg, info){
+    setUnauth(true);
+    main().innerHTML = '<div class="login-card"><h2>🐭 Vivarium</h2>'+
+      '<div class="subtle" style="margin-bottom:14px">Sign in with your lab account.</div>'+
+      '<div class="field"><label>Email</label><input type="email" id="li_email" autocomplete="username"></div>'+
+      '<div class="field"><label>Password</label><input type="password" id="li_pw" autocomplete="current-password"></div>'+
+      '<div class="login-msg'+(info?' info':'')+'" id="li_msg">'+esc(msg||'')+'</div>'+
+      '<button class="btn-primary" id="li_go" style="width:100%">Sign in</button>'+
+      '<div style="margin-top:12px"><a href="#" id="li_forgot">Forgot password?</a></div></div>';
+    var em = document.getElementById('li_email'), pw = document.getElementById('li_pw'), m = document.getElementById('li_msg');
+    var last = lsGet('vivarium_email'); if(last) em.value = last;
+    function say(t, isInfo){ m.textContent = t; m.className = 'login-msg' + (isInfo ? ' info' : ''); }
+    function go(){
+      var email = em.value.trim().toLowerCase();
+      if(!email || !pw.value){ say('Enter your email and password.'); return; }
+      say('Signing in…', true);
+      sb.auth.signInWithPassword({ email:email, password:pw.value }).then(function(r){
+        if(r.error) say(r.error.message === 'Invalid login credentials' ? 'Wrong email or password.' : r.error.message);
+        else lsSet('vivarium_email', email);
+      });
+    }
+    document.getElementById('li_go').onclick = go;
+    pw.addEventListener('keydown', function(e){ if(e.key === 'Enter') go(); });
+    document.getElementById('li_forgot').onclick = function(e){
+      e.preventDefault();
+      var email = em.value.trim().toLowerCase();
+      if(!email){ say('Type your email above first.'); return; }
+      sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }).then(function(r){
+        say(r.error ? r.error.message : 'If that email has access, a reset link is on its way.', !r.error);
+      });
+    };
+  }
+  function showSetPassword(){
+    setUnauth(true);
+    main().innerHTML = '<div class="login-card"><h2>Choose a new password</h2>'+
+      '<div class="field"><label>New password</label><input type="password" id="np_pw" autocomplete="new-password"></div>'+
+      '<div class="login-msg" id="np_msg"></div>'+
+      '<button class="btn-primary" id="np_go" style="width:100%">Save password</button></div>';
+    document.getElementById('np_go').onclick = function(){
+      var v = document.getElementById('np_pw').value;
+      if(v.length < 8){ document.getElementById('np_msg').textContent = 'Use at least 8 characters.'; return; }
+      sb.auth.updateUser({ password: v }).then(function(r){
+        if(r.error){ document.getElementById('np_msg').textContent = r.error.message; return; }
+        toast('Password updated');
+        sb.auth.getSession().then(function(x){ handleSession(x.data.session, true); });
+      });
+    };
+  }
+  function showNoAccess(email){
+    setUnauth(true);
+    main().innerHTML = '<div class="login-card"><h2>No access yet</h2>'+
+      '<p class="subtle">You are signed in as <strong>'+esc(email)+'</strong>, but this account has not been given access to Vivarium. Ask the lab admin to add your email.</p>'+
+      '<button class="btn-line" id="na_out" style="width:100%">Sign out</button></div>';
+    document.getElementById('na_out').onclick = function(){ sb.auth.signOut(); };
+  }
+  function handleSession(session, force){
+    if(!session){ teardown(); showLogin(); return; }
+    if(db && currentUid === session.user.id && !force) return;
+    var email = (session.user.email || '').toLowerCase();
+    sb.from('members').select('role').eq('email', email).limit(1).then(function(r){
+      if(r.error || !r.data || !r.data.length){ teardown(); showNoAccess(email); return; }
+      teardown();
+      currentUid = session.user.id;
+      state.role = r.data[0].role;
+      state.userEmail = email;
+      if(!state.me){ state.me = email.split('@')[0]; lsSet('vivarium_name', state.me); }
+      setUnauth(false);
+      db = makeDb(sb, state.role);
+      document.getElementById('syncState').textContent = 'live' + (state.role === 'viewer' ? ' · view only' : '');
+      subscribe();
+      render();
+    });
+  }
+  function initDb(){
+    if(!window.supabase){
+      main().innerHTML = '<div class="banner">Could not load the Supabase library (check your internet connection and reload).</div>';
+      return;
+    }
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:true } });
+    sb.auth.onAuthStateChange(function(ev, session){
+      setTimeout(function(){
+        if(ev === 'PASSWORD_RECOVERY'){ showSetPassword(); return; }
+        if(ev === 'INITIAL_SESSION') return; // handled by getSession below
+        handleSession(session);
+      }, 0);
+    });
+    sb.auth.getSession().then(function(r){
+      if(document.getElementById('np_go')) return; // password-recovery screen is showing
+      handleSession(r.data.session);
+    });
+  }
+  function main(){ return document.getElementById('viewRoot'); }
+
+  function subscribe(){
+    unsub.push(db.collection('cohorts').orderBy('createdAt','asc').onSnapshot(function(snap){
+      state.cohorts = snap.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); });
+      render();
+    }, function(e){ console.error(e); }));
+
+    unsub.push(db.collection('animals').orderBy('createdAt','desc').onSnapshot(function(snap){
+      state.animals = snap.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); });
+      render();
+    }, function(e){ console.error(e); }));
+
+    unsub.push(db.collection('tasks').orderBy('createdAt','desc').onSnapshot(function(snap){
+      state.tasks = snap.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); });
+      render();
+    }, function(e){ console.error(e); }));
+
+    unsub.push(db.doc('team/roster').onSnapshot(function(snap){
+      state.team = (snap.exists && snap.data().names) ? snap.data().names : [];
+      render();
+    }, function(e){ console.error(e); }));
+  }
+
+  // ---------- writes ----------
+  function addCohort(name, desc, stages, recOff){
+    return db.collection('cohorts').add({
+      name: name, description: desc||'', stages: stages, recOff: !!recOff, createdAt: new Date().toISOString()
+    });
+  }
+  function updateCohort(id, data){ return db.doc('cohorts/'+id).update(data); }
+  function deleteCohort(id){ return db.doc('cohorts/'+id).delete(); }
+
+  function todayStr(){ return new Date().toISOString().slice(0,10); }
+
+  function addAnimal(data, startStage, startDate){
+    data.currentStage = startStage || 0;
+    data.status = data.status || 'alive';
+    data.included = data.included || 'yes';
+    data.createdAt = new Date().toISOString();
+    data.updatedAt = data.createdAt;
+    return db.collection('animals').add(data).then(function(ref){
+      return db.collection('animals/'+ref.id+'/history').add({
+        stageIndex: data.currentStage, action:'transition', fromStage:-1,
+        note: '', by: state.me||'', at: startDate || todayStr(), loggedAt: data.createdAt
+      }).then(function(){ return ref.id; });
+    });
+  }
+  function updateAnimal(id, data){
+    data.updatedAt = new Date().toISOString();
+    return db.doc('animals/'+id).update(data);
+  }
+  function deleteAnimal(id){ return db.doc('animals/'+id).delete(); }
+
+  // Move an animal to any stage (forward or back), with a real-world event date.
+  // Also stamps that date on the stage in the timeline. Does not touch survival
+  // status — pipeline position and being alive/sacrificed/dead are independent facts.
+  function moveToStage(animal, newStageIndex, dateStr, note){
+    var cohort = cohortById(animal.cohortId);
+    if(!cohort) return Promise.reject('no cohort');
+    var now = new Date().toISOString();
+    var d = dateStr || todayStr();
+    var patch = { currentStage: newStageIndex, updatedAt: now, stageDates:{} };
+    patch.stageDates[String(newStageIndex)] = d;
+    return db.collection('animals/'+animal.id+'/history').add({
+      stageIndex: newStageIndex, action:'transition', fromStage: animal.currentStage,
+      note: note||'', by: state.me||'', at: d, loggedAt: now
+    }).then(function(){
+      return db.doc('animals/'+animal.id).update(patch);
+    });
+  }
+
+  // Revert the most recent stage move (not the original enrollment). Deletes its
+  // log entry and puts the animal back where it was before that move.
+  function undoLastTransition(animal, historyEntries){
+    var moves = historyEntries.filter(function(h){ return h.action==='transition' && h.fromStage !== -1; });
+    if(!moves.length) return Promise.reject('nothing to undo');
+    moves.sort(function(a,b){ return (b.loggedAt||'').localeCompare(a.loggedAt||''); });
+    var last = moves[0];
+    return db.collection('animals/'+animal.id+'/history').doc(last.id).delete().then(function(){
+      return db.doc('animals/'+animal.id).update({ currentStage: last.fromStage, updatedAt: new Date().toISOString() });
+    });
+  }
+
+  // Set (or clear) a single stage's date directly from the timeline, without moving
+  // the animal's current position and without creating a log entry.
+  function setStageDate(animalId, stageIndex, dateStr){
+    var patch = { stageDates:{}, updatedAt: new Date().toISOString() };
+    patch.stageDates[String(stageIndex)] = dateStr;
+    return db.doc('animals/'+animalId).update(patch);
+  }
+
+  function addHistoryNote(animalId, stageIndex, note){
+    return db.collection('animals/'+animalId+'/history').add({
+      stageIndex: stageIndex, action:'note', note: note, by: state.me||'',
+      at: todayStr(), loggedAt: new Date().toISOString()
+    });
+  }
+  function editHistoryEntry(animalId, entryId, patch){
+    return db.doc('animals/'+animalId+'/history/'+entryId).update(patch);
+  }
+  function deleteHistoryEntry(animalId, entryId){
+    return db.doc('animals/'+animalId+'/history/'+entryId).delete();
+  }
+
+  function addTask(data){
+    data.status = data.status || 'todo';
+    data.createdAt = new Date().toISOString();
+    return db.collection('tasks').add(data);
+  }
+  function updateTask(id, data){ return db.doc('tasks/'+id).update(data); }
+  function deleteTask(id){ return db.doc('tasks/'+id).delete(); }
+
+  // Keep an animal's tri-state action flag ('waiting' | 'needed' | 'done') and
+  // its board card in sync. This only sets the CARD's status — it does not
+  // touch animal.actionStatus itself, since it's called both from the
+  // dropdown (which already writes actionStatus) and from a plain note edit
+  // (which shouldn't move the card between columns).
+  function applyActionStatus(animal, newStatus, note){
+    if(newStatus === 'waiting'){
+      if(animal.actionTaskId){
+        return deleteTask(animal.actionTaskId).catch(function(){}).then(function(){ return null; });
+      }
+      return Promise.resolve(null);
+    }
+    if(newStatus === 'needed'){
+      if(animal.actionTaskId){
+        return updateTask(animal.actionTaskId, { title: note || ('Action needed: '+animal.code), status:'todo' })
+          .catch(function(){}).then(function(){ return animal.actionTaskId; });
+      }
+      return addTask({
+        title: note || ('Action needed: '+animal.code), animalId: animal.id,
+        status:'todo', priority:'medium', fromAnimalAction:true
+      }).then(function(ref){ return ref.id; });
+    }
+    // 'done'
+    if(animal.actionTaskId){
+      return updateTask(animal.actionTaskId, { status:'done' }).catch(function(){}).then(function(){ return animal.actionTaskId; });
+    }
+    return Promise.resolve(null);
+  }
+  // Called whenever a task's status changes on the board — if it's an
+  // auto-generated action card, mirror it back onto the animal. Finishing the
+  // card just clears the flag back to "waiting" — it means this one step is
+  // done, not that the animal needs no further processing (e.g. finishing
+  // "cutting" doesn't mean staining/imaging are done too). "Done" on the
+  // animal itself stays a deliberate manual choice, not an automatic one.
+  function onTaskStatusChanged(task, newStatus){
+    if(!task || !task.fromAnimalAction || !task.animalId) return;
+    var animal = state.animals.find(function(a){ return a.id === task.animalId; });
+    if(!animal) return;
+    updateAnimal(animal.id, { actionStatus: newStatus === 'done' ? 'waiting' : 'needed' });
+  }
+
+  function addTeamMember(name){
+    var names = state.team.slice();
+    if(names.indexOf(name) === -1) names.push(name);
+    return db.doc('team/roster').set({ names: names });
+  }
+  function removeTeamMember(name){
+    var names = state.team.filter(function(n){ return n !== name; });
+    return db.doc('team/roster').set({ names: names });
+  }
+
+  // ---------- modal helpers ----------
+  function openModal(html, wide){
+    var root = document.getElementById('modalRoot');
+    root.innerHTML = '<div class="overlay" id="ov"><div class="modal'+(wide?' wide':'')+'">'+html+'</div></div>';
+    document.getElementById('ov').addEventListener('mousedown', function(e){
+      if(e.target.id === 'ov') closeModal();
+    });
+  }
+  function closeModal(){ document.getElementById('modalRoot').innerHTML = ''; }
+
+  // The artifact's sandboxed frame silently blocks window.confirm/alert/prompt
+  // (they auto-dismiss without ever appearing), so all confirmations and text
+  // entry use this in-page dialog instead — it stacks above any open modal.
+  function confirmAsync(message, confirmLabel){
+    return new Promise(function(resolve){
+      var root = document.getElementById('confirmRoot');
+      root.innerHTML = '<div class="overlay" id="cov" style="z-index:100"><div class="modal" style="max-width:380px">'+
+        '<p style="margin-top:0">'+esc(message)+'</p>'+
+        '<div class="modal-actions"><button class="btn-line btn-sm" id="cCancel">Cancel</button>'+
+        '<button class="btn-danger btn-sm" id="cOk">'+esc(confirmLabel||'Delete')+'</button></div></div></div>';
+      function cleanup(v){ root.innerHTML=''; resolve(v); }
+      document.getElementById('cCancel').onclick = function(){ cleanup(false); };
+      document.getElementById('cOk').onclick = function(){ cleanup(true); };
+      document.getElementById('cov').addEventListener('mousedown', function(e){ if(e.target.id==='cov') cleanup(false); });
+    });
+  }
+  function promptAsync(title, label, initial){
+    return new Promise(function(resolve){
+      var root = document.getElementById('confirmRoot');
+      root.innerHTML = '<div class="overlay" id="cov" style="z-index:100"><div class="modal" style="max-width:380px">'+
+        '<h2 style="margin-top:0">'+esc(title)+'</h2>'+
+        '<div class="field"><label>'+esc(label)+'</label><input type="text" id="pInput" value="'+esc(initial||'')+'"></div>'+
+        '<div class="modal-actions"><button class="btn-line btn-sm" id="pCancel">Cancel</button><button class="btn-primary btn-sm" id="pOk">Save</button></div></div></div>';
+      function cleanup(v){ root.innerHTML=''; resolve(v); }
+      document.getElementById('pCancel').onclick = function(){ cleanup(null); };
+      document.getElementById('pOk').onclick = function(){ cleanup(document.getElementById('pInput').value.trim()); };
+      document.getElementById('pInput').addEventListener('keydown', function(e){ if(e.key==='Enter') document.getElementById('pOk').click(); });
+      document.getElementById('cov').addEventListener('mousedown', function(e){ if(e.target.id==='cov') cleanup(null); });
+      setTimeout(function(){ var el = document.getElementById('pInput'); if(el) el.focus(); }, 0);
+    });
+  }
+
+  // ---------- render: shell ----------
+  function render(){
+    document.querySelectorAll('.tab').forEach(function(t){
+      t.classList.toggle('active', t.dataset.view === state.view);
+    });
+    var primary = document.getElementById('primaryAction');
+    primary.style.display = (state.view === 'team' || state.view === 'upcoming' || state.view === 'recordings' || state.role === 'viewer' || (state.view === 'cohorts' && state.role !== 'admin')) ? 'none' : '';
+    primary.textContent = state.view === 'board' ? '+ New task' : state.view === 'cohorts' ? '+ New cohort' : '+ New animal';
+    document.getElementById('whoami').textContent = state.me ? state.me : 'Set name';
+
+    if(!db) return;
+    if(state.view === 'animals') renderAnimals();
+    else if(state.view === 'upcoming') renderUpcoming();
+    else if(state.view === 'recordings') renderRecordings();
+    else if(state.view === 'board') renderBoard();
+    else if(state.view === 'cohorts') renderCohorts();
+    else renderTeam();
+  }
+
+  // ---------- Upcoming view ----------
+  // Scheduled dates set on a phase the animal hasn't reached yet (e.g. DTX
+  // injection or Crush dates entered right after DTR). These are purely
+  // informational — they never create a board card and never touch the
+  // animal's action status, since nothing can actually be done yet.
+  function renderUpcoming(){
+    var rows = [];
+    state.animals.forEach(function(a){
+      if((a.status||'alive') !== 'alive') return;
+      var cohort = cohortById(a.cohortId);
+      if(!cohort) return;
+      var stages = cohort.stages || [];
+      stages.forEach(function(s, i){
+        if(i <= a.currentStage) return;
+        var d = a.stageDates && a.stageDates[String(i)];
+        if(!d) return;
+        rows.push({ animal:a, cohort:cohort, stageName:s, date:d });
+      });
+    });
+    if(!rows.length){
+      main().innerHTML = '<div class="empty"><h3>Nothing scheduled</h3>'+
+        '<p>Open an animal, click a date on a phase it hasn\'t reached yet (e.g. an upcoming DTX injection or Crush), and it\'ll show up here — without adding anything to the board or changing its status.</p></div>';
+      return;
+    }
+    rows.sort(function(x,y){ return x.date.localeCompare(y.date); });
+    var today = todayStr();
+    var trs = rows.map(function(r){
+      var overdue = r.date < today;
+      return '<tr data-animal="'+r.animal.id+'">'+
+        '<td class="mono" style="'+(overdue?'color:var(--danger);font-weight:600':'')+'">'+fmtDate(r.date)+(overdue?' · overdue':'')+'</td>'+
+        '<td class="mono">'+esc(r.animal.code)+'</td>'+
+        '<td>'+esc(r.cohort.name)+'</td>'+
+        '<td>'+esc(r.stageName)+'</td>'+
+        '</tr>';
+    }).join('');
+    main().innerHTML = '<table><thead><tr><th>Date</th><th>Animal</th><th>Cohort</th><th>Upcoming phase</th></tr></thead><tbody>'+trs+'</tbody></table>';
+    document.querySelectorAll('tr[data-animal]').forEach(function(tr){
+      tr.addEventListener('click', function(){ openAnimalDetail(tr.dataset.animal); });
+    });
+  }
+
+  // ---------- Animals view ----------
+  var STATUS_RANK = { alive:0, sacrificed:1, dead:2 };
+  function renderAnimals(){
+    var searchBox = document.getElementById('animalSearch');
+    var hadFocus = searchBox === document.activeElement;
+    var caret = hadFocus ? searchBox.selectionStart : null;
+
+    var list = state.animals.filter(function(a){
+      return state.filterCohorts.length === 0 || state.filterCohorts.indexOf(a.cohortId) !== -1;
+    });
+    var q = state.animalSearch.trim().toLowerCase();
+    if(q){ list = list.filter(function(a){ return String(a.code||'').toLowerCase().indexOf(q) !== -1; }); }
+    if(state.filterStatus !== 'all'){ list = list.filter(function(a){ return (a.status||'alive') === state.filterStatus; }); }
+    if(state.filterAction !== 'all'){ list = list.filter(function(a){ return actionStatusOf(a) === state.filterAction; }); }
+    if(state.filterIncluded !== 'all'){ list = list.filter(function(a){ return includedOf(a) === state.filterIncluded; }); }
+    if(state.sortBy === 'status'){
+      list = list.slice().sort(function(a,b){
+        return state.sortDir * ((STATUS_RANK[a.status||'alive']||0) - (STATUS_RANK[b.status||'alive']||0));
+      });
+    } else if(state.sortBy === 'action'){
+      var actionRank = { needed:0, waiting:1, done:2 };
+      list = list.slice().sort(function(a,b){
+        return state.sortDir * (actionRank[actionStatusOf(a)] - actionRank[actionStatusOf(b)]);
+      });
+    } else if(state.sortBy === 'included'){
+      list = list.slice().sort(function(a,b){
+        return state.sortDir * ((includedOf(a)==='yes'?0:1) - (includedOf(b)==='yes'?0:1));
+      });
+    } else if(state.sortBy === 'started'){
+      list = list.slice().sort(function(a,b){
+        var da = startDateOf(a) || '', db_ = startDateOf(b) || '';
+        if(!da && !db_) return 0;
+        if(!da) return 1;
+        if(!db_) return -1;
+        return state.sortDir * da.localeCompare(db_);
+      });
+    } else if(state.sortBy === 'id'){
+      list = list.slice().sort(function(a,b){
+        return state.sortDir * String(a.code||'').localeCompare(String(b.code||''), undefined, {numeric:true, sensitivity:'base'});
+      });
+    } else if(state.sortBy === 'cohort'){
+      list = list.slice().sort(function(a,b){
+        var ca = (cohortById(a.cohortId)||{}).name || '';
+        var cb = (cohortById(b.cohortId)||{}).name || '';
+        return state.sortDir * ca.localeCompare(cb, undefined, {sensitivity:'base'});
+      });
+    }
+    var pills = '<button class="pill'+(state.filterCohorts.length===0?' active':'')+'" data-cohort-filter="all">All</button>' +
+      state.cohorts.slice().sort(function(a,b){ return a.name.localeCompare(b.name, undefined, {sensitivity:'base'}); }).map(function(c){
+        return '<button class="pill'+(state.filterCohorts.indexOf(c.id)!==-1?' active':'')+'" data-cohort-filter="'+c.id+'">'+esc(c.name)+'</button>';
+      }).join('');
+    var filterHint = state.filterCohorts.length ? '<span class="subtle" style="margin-left:6px">— click more to add, click "All" to clear</span>' : '';
+    var opt = function(val, cur, label){ return '<option value="'+val+'"'+(val===cur?' selected':'')+'>'+label+'</option>'; };
+    var statusFilter = '<select id="filterStatusSel" style="width:auto">'+
+      opt('all',state.filterStatus,'All statuses')+opt('alive',state.filterStatus,'Alive')+
+      opt('sacrificed',state.filterStatus,'Sacrificed')+opt('dead',state.filterStatus,'Dead')+'</select>';
+    var actionFilter = '<select id="filterActionSel" style="width:auto">'+
+      opt('all',state.filterAction,'All actions')+opt('needed',state.filterAction,'Action needed')+
+      opt('waiting',state.filterAction,'Waiting')+opt('done',state.filterAction,'Done')+'</select>';
+    var includedFilter = '<select id="filterIncludedSel" style="width:auto">'+
+      opt('all',state.filterIncluded,'Included: all')+opt('yes',state.filterIncluded,'Included: Yes')+
+      opt('no',state.filterIncluded,'Included: No')+'</select>';
+    var searchBox = '<input type="text" id="animalSearch" placeholder="Search by ID…" value="'+esc(state.animalSearch)+'" style="max-width:190px;margin-left:auto">';
+
+    if(!state.cohorts.length){
+      main().innerHTML = '<div class="empty"><h3>No cohorts yet</h3><p>Create a cohort first to define its pipeline stages (e.g. Surgery → Behavior → Histology → Imaging), then add animals to it.</p>'+
+        '<button class="btn-primary" id="goCohorts">Create a cohort</button></div>';
+      document.getElementById('goCohorts').onclick = function(){ state.view='cohorts'; render(); };
+      return;
+    }
+
+    if(!list.length){
+      var filtersActive = q || state.filterCohorts.length || state.filterStatus!=='all' || state.filterAction!=='all' || state.filterIncluded!=='all';
+      main().innerHTML = '<div class="toolbar"><div class="pill-row">'+pills+'</div>'+filterHint+statusFilter+actionFilter+includedFilter+searchBox+'</div>' +
+        (filtersActive ? '<div class="empty"><h3>No matches</h3><p>Nothing matches these filters. Try clearing one above.</p></div>'
+            : '<div class="empty"><h3>No animals here yet</h3><p>Add your first animal to start tracking it through the pipeline.</p></div>');
+      bindFilterPills();
+      bindFilterSelects();
+      bindAnimalSearch(hadFocus, caret);
+      return;
+    }
+
+    var rows = list.map(function(a){
+      var cohort = cohortById(a.cohortId) || { stages:['Unknown'] };
+      var stages = cohort.stages || [];
+      var pipelineDone = a.currentStage >= stages.length;
+      var segs = stages.map(function(s,i){
+        var bg = i < a.currentStage ? stageColor(i) : (i === a.currentStage ? stageColor(i) : 'var(--line)');
+        var op = i < a.currentStage ? '1' : (i === a.currentStage ? '.55' : '1');
+        return '<span class="seg" style="background:'+bg+';opacity:'+op+'" title="'+esc(s)+'"></span>';
+      }).join('');
+      var stageName = pipelineDone ? 'Complete' : (stages[a.currentStage] || '—');
+      var aStatus = actionStatusOf(a);
+      var actionCell = aStatus === 'needed'
+        ? '<span class="badge badge-action">⚠ '+esc(a.actionNote||'Action needed')+'</span>'
+        : aStatus === 'done'
+          ? '<span class="badge badge-actiondone">✓ Done</span>'
+          : '<span class="badge badge-waiting">Waiting</span>';
+      var incl = includedOf(a);
+      return '<tr data-animal="'+a.id+'">'+
+        '<td class="mono">'+esc(a.code)+'</td>'+
+        '<td>'+esc(cohort.name||'—')+'</td>'+
+        '<td><div class="stagebar">'+segs+'<span class="stage-label">'+esc(stageName)+'</span></div></td>'+
+        '<td><span class="badge badge-'+(a.status||'alive')+'">'+esc(a.status||'alive')+'</span></td>'+
+        '<td>'+actionCell+'</td>'+
+        '<td><span class="badge badge-'+incl+'">'+(incl==='yes'?'Yes':'No')+'</span></td>'+
+        '<td class="mono subtle">'+fmtDate(startDateOf(a))+'</td>'+
+        '<td class="mono subtle">'+fmtDate(a.updatedAt)+'</td>'+
+        '</tr>';
+    }).join('');
+
+    var arrow = function(col){ return state.sortBy===col ? (state.sortDir===1?' ▲':' ▼') : ''; };
+    main().innerHTML = '<div class="toolbar"><div class="pill-row">'+pills+'</div>'+filterHint+statusFilter+actionFilter+includedFilter+searchBox+'</div>' +
+      '<table><thead><tr>'+
+      '<th class="sortable" data-sort="id">ID'+arrow('id')+'</th>'+
+      '<th class="sortable" data-sort="cohort">Cohort'+arrow('cohort')+'</th>'+
+      '<th>Stage</th>'+
+      '<th class="sortable" data-sort="status">Status'+arrow('status')+'</th>'+
+      '<th class="sortable" data-sort="action">Action'+arrow('action')+'</th>'+
+      '<th class="sortable" data-sort="included">Included'+arrow('included')+'</th>'+
+      '<th class="sortable" data-sort="started">Started'+arrow('started')+'</th>'+
+      '<th>Updated</th></tr></thead>' +
+      '<tbody>'+rows+'</tbody></table>';
+
+    document.querySelectorAll('th.sortable').forEach(function(th){
+      th.addEventListener('click', function(){
+        var col = th.dataset.sort;
+        if(state.sortBy === col){ state.sortDir *= -1; }
+        else { state.sortBy = col; state.sortDir = (col === 'started') ? -1 : 1; }
+        renderAnimals();
+      });
+    });
+    bindFilterPills();
+    bindFilterSelects();
+    bindAnimalSearch(hadFocus, caret);
+    document.querySelectorAll('tr[data-animal]').forEach(function(tr){
+      tr.addEventListener('click', function(){ openAnimalDetail(tr.dataset.animal); });
+    });
+  }
+  function bindAnimalSearch(hadFocus, caret){
+    var el = document.getElementById('animalSearch');
+    if(!el) return;
+    el.addEventListener('input', function(){
+      state.animalSearch = el.value;
+      renderAnimals();
+    });
+    if(hadFocus){ el.focus(); if(caret != null) el.setSelectionRange(caret, caret); }
+  }
+  function bindFilterSelects(){
+    var s1 = document.getElementById('filterStatusSel');
+    var s2 = document.getElementById('filterActionSel');
+    var s3 = document.getElementById('filterIncludedSel');
+    if(s1) s1.addEventListener('change', function(){ state.filterStatus = s1.value; renderAnimals(); });
+    if(s2) s2.addEventListener('change', function(){ state.filterAction = s2.value; renderAnimals(); });
+    if(s3) s3.addEventListener('change', function(){ state.filterIncluded = s3.value; renderAnimals(); });
+  }
+  function bindFilterPills(){
+    document.querySelectorAll('[data-cohort-filter]').forEach(function(p){
+      p.addEventListener('click', function(){
+        var val = p.dataset.cohortFilter;
+        if(val === 'all'){ state.filterCohorts = []; }
+        else{
+          var idx = state.filterCohorts.indexOf(val);
+          if(idx === -1) state.filterCohorts.push(val); else state.filterCohorts.splice(idx,1);
+        }
+        renderAnimals();
+      });
+    });
+  }
+
+  function stageSelectOptions(stages, selected){
+    return stages.map(function(s,i){
+      return '<option value="'+i+'"'+(i===selected?' selected':'')+'>'+esc(s)+'</option>';
+    }).join('');
+  }
+
+  function trackRowsHtml(a, stages){
+    var pipelineDone = a.currentStage >= stages.length;
+    return stages.map(function(s,i){
+      var cls = i < a.currentStage ? 'done' : (i === a.currentStage && !pipelineDone ? 'current' : '');
+      var dv = (a.stageDates && a.stageDates[String(i)]) || '';
+      var dateHtml = dv ? '<span class="pdate" data-idx="'+i+'">'+fmtDate(dv)+'</span>' : '<span class="pdate unset" data-idx="'+i+'">+ add date</span>';
+      return '<div class="pstep '+cls+'"><div class="line"></div><div class="knob"></div>'+
+        '<div><div class="name">'+esc(s)+'</div>'+dateHtml+'</div></div>';
+    }).join('');
+  }
+  function bindTrackDates(container, a){
+    container.querySelectorAll('.pdate').forEach(function(el){
+      el.addEventListener('click', function(){
+        var idx = el.dataset.idx;
+        var cur = (a.stageDates && a.stageDates[idx]) || '';
+        var input = document.createElement('input');
+        input.type = 'date'; input.className = 'pdate-input'; input.value = cur;
+        el.replaceWith(input);
+        input.focus();
+        var done = false;
+        function commit(){
+          if(done) return; done = true;
+          var val = input.value;
+          if(val !== cur){
+            setStageDate(a.id, idx, val).then(function(){
+              a.stageDates = a.stageDates || {}; a.stageDates[idx] = val;
+              container.innerHTML = trackRowsHtml(a, stagesOf(a));
+              bindTrackDates(container, a);
+            });
+          } else {
+            container.innerHTML = trackRowsHtml(a, stagesOf(a));
+            bindTrackDates(container, a);
+          }
+        }
+        input.addEventListener('keydown', function(e){
+          if(e.key === 'Enter'){ e.preventDefault(); input.blur(); }
+          if(e.key === 'Escape'){ done = true; container.innerHTML = trackRowsHtml(a, stagesOf(a)); bindTrackDates(container, a); }
+        });
+        input.addEventListener('blur', commit);
+      });
+    });
+  }
+  function stagesOf(a){ var c = cohortById(a.cohortId); return c ? c.stages : []; }
+
+  function openAnimalDetail(id){
+    var a = state.animals.find(function(x){ return x.id===id; });
+    if(!a) return;
+    var cohort = cohortById(a.cohortId) || {stages:[]};
+    var stages = cohort.stages || [];
+    var localHistory = [];
+
+    var defaultMoveTo = Math.min(a.currentStage + 1, stages.length - 1);
+    var statusOpts = ['alive','sacrificed','dead'].map(function(s){
+      return '<option value="'+s+'"'+((a.status||'alive')===s?' selected':'')+'>'+s+'</option>';
+    }).join('');
+    var curAction = actionStatusOf(a);
+    var actionOpts = [['waiting','Waiting — no action needed'],['needed','Action needed'],['done','Done']].map(function(o){
+      return '<option value="'+o[0]+'"'+(curAction===o[0]?' selected':'')+'>'+o[1]+'</option>';
+    }).join('');
+    var curIncluded = includedOf(a);
+
+    openModal(
+      '<button class="modal-close" id="closeX">×</button>'+
+      '<div class="detail-header"><div><h2 class="mono">'+esc(a.code)+'</h2>'+
+      '<div class="subtle">'+esc(cohort.name||'—')+'</div></div></div>'+
+      '<div class="row2" style="margin-top:14px">'+
+        '<div class="field"><label>Status</label><select id="statusSel">'+statusOpts+'</select></div>'+
+        '<div class="field"><label>Action</label><select id="actionSel">'+actionOpts+'</select></div>'+
+      '</div>'+
+      '<div class="field" id="actionNoteWrap" style="'+(curAction==='needed'?'':'display:none')+'">'+
+        '<label>What\'s needed</label><input type="text" id="actionNoteInput" value="'+esc(a.actionNote||'')+'" placeholder="e.g. Perfuse ASAP"></div>'+
+      '<div class="field"><label>Included in results?</label><select id="includedSel">'+
+        '<option value="yes"'+(curIncluded==='yes'?' selected':'')+'>Yes</option>'+
+        '<option value="no"'+(curIncluded==='no'?' selected':'')+'>No</option>'+
+      '</select></div>'+
+      '<div class="row2">'+
+        '<div class="field"><label>Genotype</label><div>'+esc(a.genotype||'—')+'</div></div>'+
+        '<div class="field"><label>Sex</label><div>'+esc(a.sex||'—')+'</div></div>'+
+        '<div class="field"><label>DOB / age</label><div>'+esc(a.dob||'—')+'</div></div>'+
+      '</div>'+
+      (a.notes ? '<div class="field"><label>Notes</label><div>'+esc(a.notes)+'</div></div>' : '')+
+      '<div class="subtle" style="margin-bottom:2px">Click a date on the timeline to set or edit it — dates on phases not reached yet show up in the Upcoming tab, without affecting status.</div>'+
+      '<div class="pipeline-track" id="pipelineTrack">'+trackRowsHtml(a, stages)+'</div>'+
+      '<div class="field"><label>Add a note</label>'+
+        '<select id="noteStage" style="margin-bottom:8px">'+stageSelectOptions(stages, a.currentStage)+'</select>'+
+        '<div style="display:flex;gap:8px"><input type="text" id="noteInput" placeholder="e.g. right leg moved first in recovery">'+
+        '<button class="btn-primary btn-sm" id="addNoteBtn">Add</button></div></div>'+
+      '<div class="field" style="background:var(--panel-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px;margin-top:6px">'+
+        '<label>Move the animal to a different phase</label>'+
+        '<div class="row2">'+
+          '<select id="moveStage">'+stageSelectOptions(stages, defaultMoveTo)+'</select>'+
+          '<input type="date" id="moveDate" value="'+todayStr()+'">'+
+        '</div>'+
+        '<input type="text" id="moveNote" placeholder="Optional note — leave blank to keep this out of the log" style="margin-top:8px">'+
+        '<div style="display:flex;gap:8px;margin-top:8px">'+
+          '<button class="btn-line btn-sm" id="moveBtn">Move</button>'+
+          '<button class="btn-line btn-sm" id="undoBtn">Undo last move</button>'+
+        '</div>'+
+      '</div>'+
+      '<div class="subtle" style="margin-top:14px;margin-bottom:4px">Notes</div>'+
+      '<div id="historyList"><div class="subtle">Loading…</div></div>'+
+      '<div class="modal-actions"><button class="btn-line btn-sm" id="editBtn">Edit details</button>'+
+      '<button class="btn-danger btn-sm" id="delBtn">Delete animal</button></div>',
+      true
+    );
+    bindTrackDates(document.getElementById('pipelineTrack'), a);
+    document.getElementById('closeX').onclick = closeModal;
+
+    document.getElementById('statusSel').onchange = function(e){
+      updateAnimal(a.id, { status: e.target.value }).then(function(){ toast('Updated'); });
+    };
+    document.getElementById('includedSel').onchange = function(e){
+      updateAnimal(a.id, { included: e.target.value }).then(function(){ toast('Updated'); });
+    };
+    document.getElementById('actionSel').onchange = function(e){
+      var newStatus = e.target.value;
+      document.getElementById('actionNoteWrap').style.display = newStatus==='needed' ? '' : 'none';
+      var note = document.getElementById('actionNoteInput').value.trim();
+      updateAnimal(a.id, { actionStatus: newStatus }).then(function(){
+        a.actionStatus = newStatus;
+        return applyActionStatus(a, newStatus, note);
+      }).then(function(taskId){
+        return updateAnimal(a.id, { actionTaskId: taskId }).then(function(){ a.actionTaskId = taskId; });
+      }).then(function(){
+        toast(newStatus==='needed' ? 'Added to board' : newStatus==='done' ? 'Marked done' : 'Updated');
+      });
+    };
+    document.getElementById('actionNoteInput').addEventListener('change', function(e){
+      var note = e.target.value.trim();
+      updateAnimal(a.id, { actionNote: note }).then(function(){
+        a.actionNote = note;
+        if(actionStatusOf(a) !== 'needed') return null;
+        if(a.actionTaskId) return updateTask(a.actionTaskId, { title: note || ('Action needed: '+a.code) }).catch(function(){}).then(function(){ return a.actionTaskId; });
+        return addTask({ title: note || ('Action needed: '+a.code), animalId: a.id, status:'todo', priority:'medium', fromAnimalAction:true })
+          .then(function(ref){ return updateAnimal(a.id, { actionTaskId: ref.id }).then(function(){ return ref.id; }); });
+      }).then(function(taskId){
+        if(taskId) a.actionTaskId = taskId;
+        toast('Updated');
+      });
+    });
+
+    document.getElementById('moveBtn').onclick = function(){
+      var idx = parseInt(document.getElementById('moveStage').value, 10);
+      var date = document.getElementById('moveDate').value || todayStr();
+      var note = document.getElementById('moveNote').value.trim();
+      moveToStage(a, idx, date, note).then(function(){ toast('Moved'); closeModal(); }).catch(function(e){ toast('Could not update'); console.error(e); });
+    };
+    document.getElementById('undoBtn').onclick = function(){
+      undoLastTransition(a, localHistory).then(function(){ toast('Reverted'); closeModal(); })
+        .catch(function(){ toast('Nothing to undo'); });
+    };
+    document.getElementById('addNoteBtn').onclick = function(){
+      var v = document.getElementById('noteInput').value.trim();
+      if(!v) return;
+      var idx = parseInt(document.getElementById('noteStage').value, 10);
+      addHistoryNote(a.id, idx, v).then(function(){
+        document.getElementById('noteInput').value=''; toast('Note added');
+      });
+    };
+    document.getElementById('editBtn').onclick = function(){ closeModal(); openAnimalForm(a); };
+    document.getElementById('delBtn').onclick = function(){
+      confirmAsync('Delete '+a.code+'? This cannot be undone.').then(function(ok){
+        if(!ok) return;
+        deleteAnimal(a.id).then(function(){ toast('Deleted'); closeModal(); });
+      });
+    };
+    var histBox = document.getElementById('historyList');
+    var histUnsub = db.collection('animals/'+a.id+'/history').orderBy('at','desc').onSnapshot(function(snap){
+      localHistory = snap.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); });
+      // Keep the visible log to what was manually recorded — silent stage
+      // moves (no note attached) are tracked for undo but don't clutter it.
+      var visible = localHistory.filter(function(h){
+        if(h.action==='transition' && h.fromStage===-1) return false; // enrollment — plumbing, not a log entry
+        return h.action==='note' || (h.note && h.note.trim());
+      });
+      if(!visible.length){ histBox.innerHTML = '<div class="subtle">No notes logged yet.</div>'; return; }
+      histBox.innerHTML = visible.map(function(h){
+        var sName = stages[h.stageIndex] || ('Stage '+(h.stageIndex+1));
+        var label = h.action === 'transition'
+          ? (h.fromStage === -1 ? 'Enrolled at' : 'Moved to') + ' <strong>'+esc(sName)+'</strong>'
+          : '<strong>'+esc(sName)+'</strong>';
+        return '<div class="history-item" data-entry="'+h.id+'">'+
+          '<div class="when">'+fmtDate(h.at)+(h.by?' · '+esc(h.by):'')+
+            '<span style="float:right"><button class="btn-ghost btn-sm" data-edit-entry="'+h.id+'" style="padding:2px 8px">Edit</button> '+
+            '<button class="btn-ghost btn-sm" data-del-entry="'+h.id+'" style="padding:2px 8px;color:var(--danger)">Delete</button></span></div>'+
+          '<div>'+label+(h.note?': '+esc(h.note):'')+'</div></div>';
+      }).join('');
+      document.querySelectorAll('[data-edit-entry]').forEach(function(b){
+        b.addEventListener('click', function(){
+          var h = localHistory.find(function(x){ return x.id===b.dataset.editEntry; });
+          openHistoryEditForm(a.id, h, stages);
+        });
+      });
+      document.querySelectorAll('[data-del-entry]').forEach(function(b){
+        b.addEventListener('click', function(){
+          confirmAsync('Delete this log entry?').then(function(ok){
+            if(ok) deleteHistoryEntry(a.id, b.dataset.delEntry);
+          });
+        });
+      });
+    });
+    var origClose = closeModal;
+    closeModal = function(){ histUnsub(); closeModal = origClose; origClose(); };
+  }
+
+  function openHistoryEditForm(animalId, h, stages){
+    var isNote = h.action === 'note';
+    openModal(
+      '<button class="modal-close" id="closeX">×</button>'+
+      '<h2>Edit '+(isNote?'note':'log entry')+'</h2>'+
+      (isNote ? '<div class="field"><label>Phase</label><select id="h_stage">'+stageSelectOptions(stages, h.stageIndex)+'</select></div>'
+              : '<div class="field"><label>Date</label><input type="date" id="h_date" value="'+esc(h.at)+'"></div>')+
+      '<div class="field"><label>Note</label><textarea id="h_note">'+esc(h.note||'')+'</textarea></div>'+
+      '<div class="modal-actions"><button class="btn-line btn-sm" id="cancelBtn">Cancel</button><button class="btn-primary btn-sm" id="saveBtn">Save</button></div>',
+      false
+    );
+    document.getElementById('closeX').onclick = closeModal;
+    document.getElementById('cancelBtn').onclick = closeModal;
+    document.getElementById('saveBtn').onclick = function(){
+      var patch = { note: document.getElementById('h_note').value.trim() };
+      if(isNote) patch.stageIndex = parseInt(document.getElementById('h_stage').value, 10);
+      else patch.at = document.getElementById('h_date').value || h.at;
+      editHistoryEntry(animalId, h.id, patch).then(function(){ toast('Updated'); closeModal(); });
+    };
+  }
+
+  function openAnimalForm(existing){
+    var a = existing || { code:'', cohortId: state.filterCohorts.length===1 ? state.filterCohorts[0] : (state.cohorts[0]||{}).id, genotype:'', sex:'', dob:'', notes:'' };
+    openModal(
+      '<button class="modal-close" id="closeX">×</button>'+
+      '<h2>'+(existing?'Edit animal':'New animal')+'</h2>'+
+      '<div class="field"><label>Animal ID / ear tag</label><input type="text" id="f_code" value="'+esc(a.code)+'" placeholder="e.g. M-2451"></div>'+
+      '<div class="field"><label>Cohort / experiment</label><select id="f_cohort">'+cohortOptions(a.cohortId)+'</select></div>'+
+      '<div class="row2">'+
+        '<div class="field"><label>Genotype</label><input type="text" id="f_geno" value="'+esc(a.genotype)+'"></div>'+
+        '<div class="field"><label>Sex</label><select id="f_sex"><option value="">—</option><option '+(a.sex==='F'?'selected':'')+'>F</option><option '+(a.sex==='M'?'selected':'')+'>M</option></select></div>'+
+      '</div>'+
+      '<div class="field"><label>DOB / age</label><input type="text" id="f_dob" value="'+esc(a.dob)+'" placeholder="e.g. 2026-04-02 or 12 wk"></div>'+
+      (existing ? '' :
+        '<div class="row2"><div class="field"><label>Starting phase</label><select id="f_startStage"></select></div>'+
+        '<div class="field"><label>Since</label><input type="date" id="f_startDate" value="'+todayStr()+'"></div></div>'+
+        '<div class="subtle" style="margin-top:-6px;margin-bottom:12px">Entering an animal mid-pipeline (e.g. it\'s already in Sucrose)? Pick that phase directly — no need to click through the earlier ones.</div>'+
+        '<div class="row2">'+
+          '<div class="field"><label>Status</label><select id="f_status">'+
+            '<option value="alive" selected>Alive</option><option value="sacrificed">Sacrificed</option><option value="dead">Dead</option>'+
+          '</select></div>'+
+          '<div class="field"><label>Included in results?</label><select id="f_included">'+
+            '<option value="yes" selected>Yes</option><option value="no">No</option>'+
+          '</select></div>'+
+        '</div>'+
+        '<div class="field"><label>Action</label><select id="f_action">'+
+          '<option value="waiting" selected>Waiting — no action needed</option>'+
+          '<option value="needed">Action needed</option>'+
+          '<option value="done">Done</option>'+
+        '</select></div>'+
+        '<div class="field" id="f_actionNoteWrap" style="display:none"><label>What\'s needed</label><input type="text" id="f_actionNote" placeholder="e.g. Perfuse ASAP"></div>'+
+        '<div class="subtle" style="margin-top:-6px;margin-bottom:12px">Useful when entering an animal that\'s already further along than "waiting" — e.g. one you\'re adding directly at dissection, already sacrificed.</div>'
+      )+
+      '<div class="field"><label>Notes</label><textarea id="f_notes">'+esc(a.notes)+'</textarea></div>'+
+      '<div class="modal-actions"><button class="btn-line btn-sm" id="cancelBtn">Cancel</button><button class="btn-primary btn-sm" id="saveBtn">Save</button></div>',
+      false
+    );
+    document.getElementById('closeX').onclick = closeModal;
+    document.getElementById('cancelBtn').onclick = closeModal;
+    if(!existing){
+      var startSel = document.getElementById('f_startStage');
+      function refreshStartStages(){
+        var c = cohortById(document.getElementById('f_cohort').value);
+        startSel.innerHTML = stageSelectOptions(c ? c.stages : [], 0);
+      }
+      refreshStartStages();
+      document.getElementById('f_cohort').addEventListener('change', refreshStartStages);
+      document.getElementById('f_action').addEventListener('change', function(e){
+        document.getElementById('f_actionNoteWrap').style.display = e.target.value === 'needed' ? '' : 'none';
+      });
+    }
+    document.getElementById('saveBtn').onclick = function(){
+      var code = document.getElementById('f_code').value.trim();
+      var cohortId = document.getElementById('f_cohort').value;
+      if(!code){ toast('Animal ID is required'); return; }
+      if(!cohortId){ toast('Pick a cohort'); return; }
+      var data = {
+        code: code, cohortId: cohortId,
+        genotype: document.getElementById('f_geno').value.trim(),
+        sex: document.getElementById('f_sex').value,
+        dob: document.getElementById('f_dob').value.trim(),
+        notes: document.getElementById('f_notes').value.trim()
+      };
+      if(!existing){
+        data.status = document.getElementById('f_status').value;
+        data.included = document.getElementById('f_included').value;
+        data.actionStatus = document.getElementById('f_action').value;
+        if(data.actionStatus === 'needed') data.actionNote = document.getElementById('f_actionNote').value.trim();
+      }
+      function doSave(extraPatch){
+        var payload = extraPatch ? Object.assign({}, data, extraPatch) : data;
+        if(existing){
+          updateAnimal(existing.id, payload).then(function(){ toast('Saved'); closeModal(); }).catch(function(e){ toast('Could not save'); console.error(e); });
+          return;
+        }
+        addAnimal(data, parseInt(document.getElementById('f_startStage').value||'0',10), document.getElementById('f_startDate').value)
+          .then(function(newId){
+            if(data.actionStatus === 'needed'){
+              return applyActionStatus({ id:newId, code:data.code, actionTaskId:null }, 'needed', data.actionNote)
+                .then(function(taskId){ return updateAnimal(newId, { actionTaskId: taskId }); });
+            }
+          })
+          .then(function(){ toast('Saved'); closeModal(); })
+          .catch(function(e){ toast('Could not save'); console.error(e); });
+      }
+      if(existing && cohortId !== existing.cohortId){
+        var oldCohort = cohortById(existing.cohortId) || {stages:[]};
+        var newCohort = cohortById(cohortId) || {stages:[]};
+        db.collection('animals/'+existing.id+'/history').get().then(function(snap){
+          var entries = snap.docs.map(function(d){ return d.data(); });
+          var mismatched = entries.filter(function(h){
+            return h.stageIndex >= newCohort.stages.length || oldCohort.stages[h.stageIndex] !== newCohort.stages[h.stageIndex];
+          });
+          var stageOOR = existing.currentStage >= newCohort.stages.length;
+          if(!mismatched.length && !stageOOR){ doSave(); return; }
+          var msg = '';
+          if(mismatched.length) msg += mismatched.length+' logged note(s)/date(s) were recorded against phases that don\'t line up with "'+newCohort.name+'"\'s phase list — they\'ll stay tagged to their old phase number, which may now point to a different phase name. ';
+          if(stageOOR) msg += 'Also, this animal\'s current phase position is beyond "'+newCohort.name+'"\'s phase list, so it\'ll be moved to that cohort\'s last phase. ';
+          msg += 'Change cohort anyway?';
+          confirmAsync(msg, 'Change cohort').then(function(ok){
+            if(!ok) return;
+            var extra = stageOOR ? { currentStage: Math.max(0, newCohort.stages.length-1) } : null;
+            doSave(extra);
+          });
+        }).catch(function(){ doSave(); });
+      } else {
+        doSave();
+      }
+    };
+  }
+
+  // ---------- Recordings view ----------
+  // Animals currently in a "Recovery…" phase are recorded on a fixed schedule
+  // (days after the start of that phase), plus any extra timepoints added by
+  // hand. Per-animal data: recExtra [days], recDone { day: {date, note, by} }.
+  var REC_DAYS = [1,3,7,10,14,17,21];
+  function pad2(n){ return (n<10?'0':'')+n; }
+  function localToday(){ var d=new Date(); return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
+  function addDays(iso, n){ var p=iso.split('-'); return new Date(Date.UTC(+p[0],+p[1]-1,+p[2]+n)).toISOString().slice(0,10); }
+  function daysBetween(a, b){ var pa=a.split('-'), pb=b.split('-'); return Math.round((Date.UTC(+pb[0],+pb[1]-1,+pb[2])-Date.UTC(+pa[0],+pa[1]-1,+pa[2]))/864e5); }
+  function fmtDay(iso){ return new Date(iso+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}); }
+  function fmtShortDate(iso){ return new Date(iso+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short'}); }
+  function recIdxOf(cohort){
+    var st = (cohort && cohort.stages) || [];
+    for(var i=0;i<st.length;i++){ if(/recover/i.test(st[i])) return i; }
+    return -1;
+  }
+  function crushIdxOf(cohort){
+    var st = (cohort && cohort.stages) || [];
+    for(var i=0;i<st.length;i++){ if(/crush/i.test(st[i])) return i; }
+    return -1;
+  }
+  function baseIdxOf(cohort){
+    var st = (cohort && cohort.stages) || [];
+    for(var i=0;i<st.length;i++){ if(/baseline/i.test(st[i])) return i; }
+    return -1;
+  }
+  // Day 0 = the date set on the cohort's Crush phase. If that is empty, fall
+  // back to the recovery phase's date, then to the closest earlier dated phase.
+  function recStartOf(a, cohort, recIdx){
+    var sd = a.stageDates || {};
+    var ci = crushIdxOf(cohort);
+    if(ci >= 0 && sd[String(ci)]) return { date: sd[String(ci)], from: ci };
+    if(sd[String(recIdx)]) return { date: sd[String(recIdx)], from: recIdx };
+    for(var i=recIdx-1;i>=0;i--){ if(sd[String(i)]) return { date: sd[String(i)], from: i }; }
+    return null;
+  }
+  function recLabel(day){ return day === 'base' ? 'Baseline' : 'Day '+day; }
+  function parseDay(v){ return v === 'base' ? 'base' : parseInt(v, 10); }
+  function recDaysOf(a){
+    var set = {}; REC_DAYS.forEach(function(d){ set[d]=1; });
+    (a.recExtra||[]).forEach(function(d){ set[d]=1; });
+    return Object.keys(set).map(Number).sort(function(x,y){ return x-y; });
+  }
+  function recDoneOf(a, day){ return (a.recDone && a.recDone[String(day)]) || null; }
+  function recAnimals(){
+    var out = [];
+    state.animals.forEach(function(a){
+      if((a.status||'alive') !== 'alive' || includedOf(a) === 'no') return;
+      var cohort = cohortById(a.cohortId); if(!cohort) return;
+      var ri = recIdxOf(cohort);
+      if(ri < 0) return;
+      var bi = baseIdxOf(cohort);
+      var baseDate = bi >= 0 ? ((a.stageDates||{})[String(bi)] || '') : '';
+      var inRec = a.currentStage === ri;
+      // Animals still before recovery only matter if a baseline recording is scheduled for them.
+      if(!inRec && !(baseDate && a.currentStage <= ri)) return;
+      var start = inRec ? recStartOf(a, cohort, ri) : null;
+      var items = [];
+      if(baseDate){
+        items.push({ a:a, cohort:cohort, day:'base', date:baseDate, done:recDoneOf(a,'base'), extra:false });
+      }
+      if(start){
+        recDaysOf(a).forEach(function(d){
+          items.push({ a:a, cohort:cohort, day:d, date:addDays(start.date, d), done:recDoneOf(a,d), extra:REC_DAYS.indexOf(d)===-1 });
+        });
+      }
+      out.push({ a:a, cohort:cohort, ri:ri, ci:crushIdxOf(cohort), inRec:inRec, start:start, items:items, paused: !!(a.recOff || cohort.recOff), pausedBy: cohort.recOff ? 'cohort' : 'animal' });
+    });
+    out.sort(function(x,y){ return String(x.a.code||'').localeCompare(String(y.a.code||''), undefined, {numeric:true, sensitivity:'base'}); });
+    return out;
+  }
+  function setRecDone(a, day, val){
+    var rd = Object.assign({}, a.recDone || {});
+    rd[String(day)] = val;
+    return updateAnimal(a.id, { recDone: rd });
+  }
+  function addRecExtra(a, day){
+    var extra = (a.recExtra||[]).slice();
+    if(extra.indexOf(day) === -1) extra.push(day);
+    return updateAnimal(a.id, { recExtra: extra });
+  }
+  function removeRecExtra(a, day){
+    return updateAnimal(a.id, { recExtra: (a.recExtra||[]).filter(function(d){ return d !== day; }) });
+  }
+
+  function recItemClass(it, today){
+    if(it.done) return 'done';
+    if(it.date < today) return 'over';
+    if(it.date === today) return 'due';
+    return '';
+  }
+
+  function renderRecordings(){
+    var today = localToday();
+    if(!state.recMonth) state.recMonth = today.slice(0,7);
+    if(!state.recSel) state.recSel = today;
+    var everyone = recAnimals();
+    var all = everyone.filter(function(r){ return !r.paused; });
+    var pausedRows = everyone.filter(function(r){ return r.paused; });
+    function pausedHtml(){
+      if(!pausedRows.length) return '';
+      return '<details style="margin-top:18px"><summary class="subtle" style="cursor:pointer">Recordings paused ('+pausedRows.length+')</summary>'+
+        '<div style="margin-top:6px">'+pausedRows.map(function(r){
+          return '<div class="rrow"><span class="mono" style="min-width:74px">'+esc(r.a.code)+'</span>'+
+            '<span class="subtle" style="flex:1">'+esc(r.cohort.name)+(r.pausedBy==='cohort' ? ' · whole cohort paused (turn back on in Cohorts → Edit)' : '')+'</span>'+
+            (r.pausedBy==='animal' ? '<button class="btn-ghost btn-sm" data-rec-resume="'+r.a.id+'">Resume</button>' : '')+'</div>';
+        }).join('')+'</div></details>';
+    }
+    function bindResume(){
+      document.querySelectorAll('[data-rec-resume]').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          updateAnimal(btn.dataset.recResume, { recOff:false }).then(function(){ toast('Recordings resumed'); });
+        });
+      });
+    }
+
+    if(!all.length){
+      main().innerHTML = '<div class="empty"><h3>No animals to record</h3>'+
+        '<p>Animals appear here automatically once they\'re alive, included, and their current phase is a "Recovery…" phase. Each one is scheduled for recordings on days 1, 3, 7, 10, 14, 17 and 21 after the crush date.</p></div>'+pausedHtml();
+      bindResume();
+      return;
+    }
+
+    var present = {};
+    all.forEach(function(r){ present[r.cohort.id] = r.cohort; });
+    var cohortsPresent = Object.keys(present).map(function(k){ return present[k]; })
+      .sort(function(a,b){ return a.name.localeCompare(b.name, undefined, {sensitivity:'base'}); });
+    state.recCohorts = state.recCohorts.filter(function(id){ return present[id]; });
+    var rows = state.recCohorts.length ? all.filter(function(r){ return state.recCohorts.indexOf(r.cohort.id) !== -1; }) : all;
+
+    var pills = '<button class="pill'+(state.recCohorts.length===0?' active':'')+'" data-rec-cohort="all">All</button>' +
+      cohortsPresent.map(function(c){
+        return '<button class="pill'+(state.recCohorts.indexOf(c.id)!==-1?' active':'')+'" data-rec-cohort="'+c.id+'">'+esc(c.name)+'</button>';
+      }).join('');
+
+    var items = [];
+    rows.forEach(function(r){ items = items.concat(r.items); });
+    var byDate = {};
+    items.forEach(function(it){ (byDate[it.date] = byDate[it.date] || []).push(it); });
+    var overdue = items.filter(function(it){ return !it.done && it.date < today; })
+      .sort(function(x,y){ return x.date.localeCompare(y.date) || String(x.a.code).localeCompare(String(y.a.code), undefined, {numeric:true}); });
+
+    // ----- calendar -----
+    var parts = state.recMonth.split('-'), y = +parts[0], m = +parts[1];
+    var firstDow = (new Date(Date.UTC(y, m-1, 1)).getUTCDay() + 6) % 7; // Monday-first
+    var dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    var monthLabel = new Date(Date.UTC(y, m-1, 15)).toLocaleDateString(undefined, {month:'long', year:'numeric', timeZone:'UTC'});
+    var cells = '';
+    ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(function(d){ cells += '<div class="rdow">'+d+'</div>'; });
+    for(var b=0;b<firstDow;b++) cells += '<div class="rcell blank"></div>';
+    for(var d=1; d<=dim; d++){
+      var iso = state.recMonth+'-'+pad2(d);
+      var list = (byDate[iso] || []).slice().sort(function(x,y2){ return String(x.a.code).localeCompare(String(y2.a.code), undefined, {numeric:true}); });
+      var pending = list.filter(function(it){ return !it.done; }).length;
+      var chips = list.slice(0,3).map(function(it){
+        return '<span class="rchip '+recItemClass(it, today)+'">'+(it.done?'✓ ':'')+esc(it.a.code)+'</span>';
+      }).join('');
+      if(list.length > 3) chips += '<span class="rmore">+'+(list.length-3)+' more</span>';
+      var cnt = list.length ? '<span class="rcnt '+(pending ? (iso<today?'over':'due') : 'done')+'">'+(pending||'✓')+'</span>' : '';
+      cells += '<div class="rcell'+(iso===today?' today':'')+(iso===state.recSel?' sel':'')+'" data-rec-date="'+iso+'">'+
+        '<div class="rnum">'+d+cnt+'</div>'+chips+'</div>';
+    }
+    var cal = '<div class="rcal"><div class="rcal-head"><button class="btn-line btn-sm" id="recPrev">‹</button>'+
+      '<h3>'+esc(monthLabel)+'</h3>'+
+      '<button class="btn-line btn-sm" id="recToday">Today</button>'+
+      '<button class="btn-line btn-sm" id="recNext">›</button></div>'+
+      '<div class="rgrid">'+cells+'</div>'+
+      '<div class="subtle" style="margin-top:8px">Click a day to see who to record. <span class="rchip done" style="display:inline-block">recorded</span> <span class="rchip over" style="display:inline-block">overdue</span> <span class="rchip due" style="display:inline-block">today</span></div></div>';
+
+    // ----- day panel -----
+    function rowHtml(it, late){
+      var quickDate = late ? today : (it.date <= today ? it.date : today);
+      return '<div class="rrow" data-rec-edit="'+it.a.id+'" data-rday="'+it.day+'" style="cursor:pointer">'+
+        '<input type="checkbox" class="rchk" data-rec-toggle="'+it.a.id+'" data-rday="'+it.day+'" data-rdate="'+quickDate+'"'+(it.done?' checked':'')+' title="Mark recorded">'+
+        '<span class="mono" style="min-width:74px">'+esc(it.a.code)+'</span>'+
+        '<span class="badge badge-waiting">'+recLabel(it.day)+(it.extra?' · extra':'')+'</span>'+
+        '<span class="subtle" style="flex:1;min-width:90px">'+esc(it.cohort.name)+(late?' · was '+fmtShortDate(it.date)+' ('+daysBetween(it.date,today)+'d late)':'')+'</span>'+
+        (it.done ? '<span class="subtle">✓ '+fmtShortDate(it.done.date||it.date)+(it.done.note?' · '+esc(it.done.note):'')+'</span>' : '')+
+        '</div>';
+    }
+    var selItems = (byDate[state.recSel] || []).slice().sort(function(x,y2){ return String(x.a.code).localeCompare(String(y2.a.code), undefined, {numeric:true}); });
+    var selPending = selItems.filter(function(it){ return !it.done; }).length;
+    var panel = '<div class="rpanel"><h3 style="margin:0 0 2px;font-size:15px">'+fmtDay(state.recSel)+(state.recSel===today?' · today':'')+'</h3>'+
+      '<div class="subtle" style="margin-bottom:6px">'+(selItems.length ? (selPending+' to record · '+(selItems.length-selPending)+' recorded') : 'No recordings scheduled')+'</div>'+
+      selItems.map(function(it){ return rowHtml(it, false); }).join('')+
+      (overdue.length
+        ? '<h3 style="margin:16px 0 2px;font-size:14px;color:var(--danger)">Overdue ('+overdue.length+')</h3>'+
+          '<div style="max-height:260px;overflow-y:auto">'+overdue.map(function(it){ return rowHtml(it, true); }).join('')+'</div>'
+        : '<div class="subtle" style="margin-top:14px">Nothing overdue 🎉</div>')+
+      '</div>';
+
+    // ----- per-animal table -----
+    var trs = rows.map(function(r){
+      var a = r.a;
+      var startCell, todayCell;
+      if(!r.inRec){
+        startCell = '<span class="subtle">Not in recovery yet</span>'; todayCell = '—';
+      } else if(r.start){
+        var dn = daysBetween(r.start.date, today);
+        startCell = '<span class="mono">'+fmtDate(r.start.date)+'</span>'+(r.ci>=0 && r.start.from!==r.ci ? '<div class="subtle">no crush date — using '+esc(r.cohort.stages[r.start.from])+'</div>' : '');
+        todayCell = dn >= 0 ? '<span class="mono">Day '+dn+'</span>' : '<span class="subtle">starts in '+(-dn)+'d</span>';
+      } else {
+        startCell = '<span class="subtle" style="color:var(--danger)">No start date</span><div class="subtle">open animal → set a date on the Crush phase</div>';
+        todayCell = '—';
+      }
+      var doneCount = r.items.filter(function(it){ return it.done; }).length;
+      var chips = r.items.map(function(it){
+        var tip = recLabel(it.day)+' · '+fmtDay(it.date)+(it.done?' · recorded '+fmtShortDate(it.done.date||it.date):'');
+        return '<button class="tchip '+recItemClass(it, today)+(it.extra?' extra':'')+'" data-chip-animal="'+a.id+'" data-rday="'+it.day+'" title="'+esc(tip)+'">'+(it.day==='base'?'Base':'D'+it.day)+(it.done?' ✓':'')+'</button>';
+      }).join('');
+      return '<tr data-rec-animal="'+a.id+'">'+
+        '<td class="mono">'+esc(a.code)+'</td>'+
+        '<td>'+esc(r.cohort.name)+'</td>'+
+        '<td>'+startCell+'</td>'+
+        '<td>'+todayCell+'</td>'+
+        '<td>'+((r.start||r.items.length) ? chips+'<span class="subtle" style="margin-left:4px">'+doneCount+'/'+r.items.length+'</span>' : '')+'</td>'+
+        '<td style="white-space:nowrap">'+(r.start && r.inRec ? '<button class="btn-ghost btn-sm" data-add-tp="'+a.id+'">+ Timepoint</button> ' : '')+'<button class="btn-ghost btn-sm" data-rec-pause="'+a.id+'" title="Stop showing this animal here">Pause</button></td>'+
+        '</tr>';
+    }).join('');
+    var tbl = '<table><thead><tr><th>Animal</th><th>Cohort</th><th>Day 0 (crush)</th><th>Today</th><th>Recordings</th><th></th></tr></thead><tbody>'+trs+'</tbody></table>';
+
+    main().innerHTML = '<div class="toolbar"><div class="pill-row">'+pills+'</div></div>'+
+      '<div class="rec-wrap">'+cal+panel+'</div>'+
+      '<div class="subtle" style="margin-bottom:8px">Animals in a recovery phase (alive, Included ≠ No). Day 0 is the date set on the Crush phase; animals with a scheduled baseline recording also appear before recovery. Click a timepoint to record it with a date and note. Use Pause to hide an animal you record on your own (e.g. daily recordings); paused animals are listed at the bottom.</div>'+tbl+pausedHtml();
+
+    // ----- bindings -----
+    document.querySelectorAll('[data-rec-cohort]').forEach(function(p){
+      p.addEventListener('click', function(){
+        var val = p.dataset.recCohort;
+        if(val === 'all') state.recCohorts = [];
+        else { var i = state.recCohorts.indexOf(val); if(i===-1) state.recCohorts.push(val); else state.recCohorts.splice(i,1); }
+        renderRecordings();
+      });
+    });
+    document.querySelectorAll('[data-rec-date]').forEach(function(c){
+      c.addEventListener('click', function(){ state.recSel = c.dataset.recDate; renderRecordings(); });
+    });
+    function shiftMonth(delta){
+      var dt = new Date(Date.UTC(y, m-1+delta, 1));
+      state.recMonth = dt.getUTCFullYear()+'-'+pad2(dt.getUTCMonth()+1);
+      renderRecordings();
+    }
+    document.getElementById('recPrev').onclick = function(){ shiftMonth(-1); };
+    document.getElementById('recNext').onclick = function(){ shiftMonth(1); };
+    document.getElementById('recToday').onclick = function(){ state.recMonth = today.slice(0,7); state.recSel = today; renderRecordings(); };
+    function animalById(id){ return state.animals.find(function(x){ return x.id===id; }); }
+    document.querySelectorAll('[data-rec-toggle]').forEach(function(box){
+      box.addEventListener('click', function(e){ e.stopPropagation(); });
+      box.addEventListener('change', function(){
+        var a = animalById(box.dataset.recToggle); if(!a) return;
+        var day = parseDay(box.dataset.rday);
+        if(box.checked) setRecDone(a, day, { date: box.dataset.rdate, note:'', by: state.me||'' }).then(function(){ toast('Recorded'); });
+        else setRecDone(a, day, null).then(function(){ toast('Marked not recorded'); });
+      });
+    });
+    document.querySelectorAll('[data-rec-edit]').forEach(function(btn){
+      btn.addEventListener('click', function(){ openRecModal(btn.dataset.recEdit, parseDay(btn.dataset.rday)); });
+    });
+    document.querySelectorAll('[data-chip-animal]').forEach(function(btn){
+      btn.addEventListener('click', function(e){ e.stopPropagation(); openRecModal(btn.dataset.chipAnimal, parseDay(btn.dataset.rday)); });
+    });
+    bindResume();
+    document.querySelectorAll('[data-rec-pause]').forEach(function(btn){
+      btn.addEventListener('click', function(e){
+        e.stopPropagation();
+        updateAnimal(btn.dataset.recPause, { recOff:true }).then(function(){ toast('Recordings paused for this animal'); });
+      });
+    });
+    document.querySelectorAll('[data-add-tp]').forEach(function(btn){
+      btn.addEventListener('click', function(e){
+        e.stopPropagation();
+        var a = animalById(btn.dataset.addTp); if(!a) return;
+        promptAsync('Add timepoint for '+a.code, 'Days after start of recovery (e.g. 28)', '').then(function(v){
+          if(v === null || v === '') return;
+          var n = parseInt(v, 10);
+          if(isNaN(n) || n < 0 || n > 365){ toast('Enter a number of days'); return; }
+          if(recDaysOf(a).indexOf(n) !== -1){ toast('Day '+n+' already exists'); return; }
+          addRecExtra(a, n).then(function(){ toast('Timepoint added'); });
+        });
+      });
+    });
+    document.querySelectorAll('tr[data-rec-animal]').forEach(function(tr){
+      tr.addEventListener('click', function(e){
+        if(e.target.closest('button')) return;
+        openAnimalDetail(tr.dataset.recAnimal);
+      });
+    });
+  }
+
+  function openRecModal(animalId, day){
+    var a = state.animals.find(function(x){ return x.id===animalId; });
+    if(!a) return;
+    var cohort = cohortById(a.cohortId) || {stages:[]};
+    var ri = recIdxOf(cohort);
+    var bi = baseIdxOf(cohort);
+    var start = ri >= 0 ? recStartOf(a, cohort, ri) : null;
+    var sched = day === 'base' ? (((a.stageDates||{})[String(bi)]) || localToday()) : (start ? addDays(start.date, day) : localToday());
+    var today = localToday();
+    var done = recDoneOf(a, day);
+    var isExtra = typeof day === 'number' && REC_DAYS.indexOf(day) === -1;
+    openModal(
+      '<button class="modal-close" id="closeX">×</button>'+
+      '<h2><span class="mono">'+esc(a.code)+'</span> · '+recLabel(day)+'</h2>'+
+      '<div class="subtle" style="margin-bottom:12px">Scheduled '+fmtDay(sched)+(done?' · already recorded':'')+'</div>'+
+      '<div class="field"><label>Date recorded</label><input type="date" id="r_date" value="'+esc(done ? (done.date||sched) : (sched <= today ? sched : today))+'"></div>'+
+      '<div class="field"><label>Note</label><textarea id="r_note" placeholder="Optional — e.g. only one side recorded, repeat needed">'+esc(done && done.note || '')+'</textarea></div>'+
+      '<div class="modal-actions">'+
+        (isExtra ? '<button class="btn-danger btn-sm" id="r_remove">Remove timepoint</button>' : '')+
+        (done ? '<button class="btn-line btn-sm" id="r_undo">Mark not recorded</button>' : '')+
+        '<span style="flex:1"></span><button class="btn-line btn-sm" id="cancelBtn">Cancel</button><button class="btn-primary btn-sm" id="saveBtn">'+(done?'Save':'Mark recorded')+'</button></div>',
+      false
+    );
+    document.getElementById('closeX').onclick = closeModal;
+    document.getElementById('cancelBtn').onclick = closeModal;
+    document.getElementById('saveBtn').onclick = function(){
+      var date = document.getElementById('r_date').value || sched;
+      setRecDone(a, day, { date: date, note: document.getElementById('r_note').value.trim(), by: (done && done.by) || state.me || '' })
+        .then(function(){ toast('Recorded'); closeModal(); });
+    };
+    if(done) document.getElementById('r_undo').onclick = function(){
+      setRecDone(a, day, null).then(function(){ toast('Marked not recorded'); closeModal(); });
+    };
+    if(isExtra) document.getElementById('r_remove').onclick = function(){
+      removeRecExtra(a, day).then(function(){ toast('Timepoint removed'); closeModal(); });
+    };
+  }
+
+  // ---------- Board view ----------
+  var COLS = [ ['todo','To do'], ['doing','In progress'] ];
+  function renderBoard(){
+    var cols = COLS.map(function(c){
+      var items = state.tasks.filter(function(t){ return (t.status||'todo') === c[0]; });
+      var cards = items.map(function(t){
+        var animal = t.animalId ? state.animals.find(function(a){ return a.id===t.animalId; }) : null;
+        return '<div class="card" draggable="true" data-task="'+t.id+'">'+
+          '<div class="title">'+(t.fromAnimalAction?'⚠ ':'')+esc(t.title)+'</div>'+
+          '<div class="meta">'+
+            (t.priority ? '<span class="prio prio-'+t.priority+'"></span>' : '') +
+            (t.assignee ? '<span>'+esc(t.assignee)+'</span>' : '') +
+            (t.dueDate ? '<span>· due '+fmtDate(t.dueDate)+'</span>' : '') +
+            (animal ? '<span>· '+esc(animal.code)+'</span>' : '') +
+          '</div>'+
+          '<button class="btn-ghost btn-sm" data-mark-done="'+t.id+'" style="margin-top:8px;padding:3px 9px">✓ Mark done</button>'+
+          '</div>';
+      }).join('');
+      return '<div class="column" data-status="'+c[0]+'"><h4>'+c[1]+' <span>'+items.length+'</span></h4><div class="colbody">'+cards+'</div></div>';
+    }).join('');
+    main().innerHTML = '<div class="board">'+cols+'</div>';
+
+    document.querySelectorAll('.card').forEach(function(card){
+      card.addEventListener('dragstart', function(e){
+        e.dataTransfer.setData('text/plain', card.dataset.task);
+      });
+      card.addEventListener('click', function(){ openTaskForm(state.tasks.find(function(t){ return t.id===card.dataset.task; })); });
+    });
+    document.querySelectorAll('[data-mark-done]').forEach(function(btn){
+      btn.addEventListener('click', function(e){
+        e.stopPropagation();
+        var id = btn.dataset.markDone;
+        var task = state.tasks.find(function(t){ return t.id===id; });
+        if(!task) return;
+        updateTask(id, { status:'done' }).then(function(){ onTaskStatusChanged(task, 'done'); toast('Done'); });
+      });
+    });
+    document.querySelectorAll('.column').forEach(function(col){
+      col.addEventListener('dragover', function(e){ e.preventDefault(); col.classList.add('dragover'); });
+      col.addEventListener('dragleave', function(){ col.classList.remove('dragover'); });
+      col.addEventListener('drop', function(e){
+        e.preventDefault(); col.classList.remove('dragover');
+        var id = e.dataTransfer.getData('text/plain');
+        var task = state.tasks.find(function(t){ return t.id===id; });
+        if(!id || !task) return;
+        var newStatus = col.dataset.status;
+        updateTask(id, { status: newStatus }).then(function(){ onTaskStatusChanged(task, newStatus); });
+      });
+    });
+  }
+
+  function openTaskForm(existing){
+    var t = existing || { title:'', description:'', assignee:'', dueDate:'', priority:'medium', animalId:'', status:'todo' };
+    var animalOpts = '<option value="">None</option>' + state.animals.map(function(a){
+      return '<option value="'+a.id+'"'+(a.id===t.animalId?' selected':'')+'>'+esc(a.code)+'</option>';
+    }).join('');
+    openModal(
+      '<button class="modal-close" id="closeX">×</button>'+
+      '<h2>'+(existing?'Edit task':'New task')+'</h2>'+
+      '<div class="field"><label>Title</label><input type="text" id="t_title" value="'+esc(t.title)+'" placeholder="e.g. Perfuse cohort B for histology"></div>'+
+      '<div class="field"><label>Description</label><textarea id="t_desc">'+esc(t.description||'')+'</textarea></div>'+
+      '<div class="row2">'+
+        '<div class="field"><label>Assignee</label><select id="t_assignee">'+teamOptions(t.assignee)+'</select></div>'+
+        '<div class="field"><label>Due date</label><input type="date" id="t_due" value="'+esc(t.dueDate||'')+'"></div>'+
+      '</div>'+
+      '<div class="row2">'+
+        '<div class="field"><label>Priority</label><select id="t_prio">'+
+          ['low','medium','high'].map(function(p){ return '<option value="'+p+'"'+(p===t.priority?' selected':'')+'>'+p+'</option>'; }).join('')+
+        '</select></div>'+
+        '<div class="field"><label>Linked animal</label><select id="t_animal">'+animalOpts+'</select></div>'+
+      '</div>'+
+      (t.fromAnimalAction ? '<div class="subtle">This card was created from that animal\'s "action needed" flag — marking it done, or deleting it, sets the animal back to waiting (not done — that\'s a separate, manual choice on the animal itself).</div>' : '')+
+      '<div class="modal-actions">'+
+        (existing?'<button class="btn-danger btn-sm" id="delBtn">Delete</button><button class="btn-line btn-sm" id="doneBtn">✓ Mark done</button>':'')+
+        '<span style="flex:1"></span><button class="btn-line btn-sm" id="cancelBtn">Cancel</button><button class="btn-primary btn-sm" id="saveBtn">Save</button></div>',
+      false
+    );
+    document.getElementById('closeX').onclick = closeModal;
+    document.getElementById('cancelBtn').onclick = closeModal;
+    if(existing){ document.getElementById('delBtn').onclick = function(){
+      deleteTask(existing.id).then(function(){
+        if(existing.fromAnimalAction && existing.animalId){
+          updateAnimal(existing.animalId, { actionStatus:'waiting', actionTaskId:null }).catch(function(){});
+        }
+        closeModal(); toast('Deleted');
+      });
+    }; 
+    document.getElementById('doneBtn').onclick = function(){
+      updateTask(existing.id, { status:'done' }).then(function(){
+        onTaskStatusChanged(existing, 'done');
+        closeModal(); toast('Done');
+      });
+    };
+    }
+    document.getElementById('saveBtn').onclick = function(){
+      var title = document.getElementById('t_title').value.trim();
+      if(!title){ toast('Title is required'); return; }
+      var data = {
+        title: title,
+        description: document.getElementById('t_desc').value.trim(),
+        assignee: document.getElementById('t_assignee').value,
+        dueDate: document.getElementById('t_due').value,
+        priority: document.getElementById('t_prio').value,
+        animalId: document.getElementById('t_animal').value
+      };
+      var op = existing ? updateTask(existing.id, data) : addTask(data);
+      op.then(function(){ toast('Saved'); closeModal(); }).catch(function(e){ toast('Could not save'); console.error(e); });
+    };
+  }
+
+  // ---------- Cohorts view ----------
+  function renderCohorts(){
+    if(!state.cohorts.length){
+      main().innerHTML = '<div class="empty"><h3>No cohorts yet</h3><p>A cohort defines the ordered pipeline stages its animals move through — e.g. Surgery → Behavioral monitoring → Histology → Imaging, or your own custom set.</p></div>';
+      return;
+    }
+    var sorted = state.cohorts.slice().sort(function(a,b){
+      return a.name.localeCompare(b.name, undefined, {sensitivity:'base'});
+    });
+    main().innerHTML = sorted.map(function(c){
+      var count = state.animals.filter(function(a){ return a.cohortId===c.id; }).length;
+      var chips = (c.stages||[]).map(function(s,i){ return '<span class="stage-chip" style="background:'+stageColor(i)+'">'+esc(s)+'</span>'; }).join('');
+      return '<div class="cohort-card" data-cohort="'+c.id+'">'+
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start">'+
+        '<div><h3>'+esc(c.name)+'</h3><div class="desc">'+esc(c.description||'No description')+'</div></div>'+
+        '<div class="subtle">'+count+' animal'+(count===1?'':'s')+'</div></div>'+
+        '<div class="stage-chip-row">'+chips+'</div>'+
+        (state.role === 'admin' ? '<div class="modal-actions" style="justify-content:flex-start;margin-top:12px">'+
+          '<button class="btn-line btn-sm" data-edit-cohort="'+c.id+'">Edit</button>'+
+          '<button class="btn-danger btn-sm" data-del-cohort="'+c.id+'">Delete</button></div>' : '')+
+        '</div>';
+    }).join('');
+    document.querySelectorAll('[data-edit-cohort]').forEach(function(b){
+      b.addEventListener('click', function(){ openCohortForm(cohortById(b.dataset.editCohort)); });
+    });
+    document.querySelectorAll('[data-del-cohort]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var c = cohortById(b.dataset.delCohort);
+        var count = state.animals.filter(function(a){ return a.cohortId===c.id; }).length;
+        var msg = count ? ('This cohort has '+count+' animal(s) tracked against it. Delete anyway?') : ('Delete cohort "'+c.name+'"?');
+        confirmAsync(msg).then(function(ok){ if(ok) deleteCohort(c.id).then(function(){ toast('Deleted'); }); });
+      });
+    });
+  }
+
+  function openCohortForm(existing){
+    var c = existing || { name:'', description:'', stages:['Surgery','Behavioral Monitoring','Histology','Imaging'] };
+    openModal(
+      '<button class="modal-close" id="closeX">×</button>'+
+      '<h2>'+(existing?'Edit cohort':'New cohort')+'</h2>'+
+      '<div class="field"><label>Name</label><input type="text" id="c_name" value="'+esc(c.name)+'" placeholder="e.g. SCI-moderate-crush cohort 4"></div>'+
+      '<div class="field"><label>Description</label><textarea id="c_desc">'+esc(c.description)+'</textarea></div>'+
+      '<div class="field"><label>Pipeline stages, in order (one per line)</label><textarea id="c_stages" style="min-height:110px">'+esc((c.stages||[]).join('\n'))+'</textarea>'+
+      '<div class="subtle">Animals move through these in order. Editing this after animals exist keeps their current position by index.</div></div>'+
+      '<div class="field"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="c_rec" style="width:auto"'+(c.recOff?'':' checked')+'> Show this cohort in the Recordings tab</label>'+
+      '<div class="subtle">Untick for groups you record on your own schedule (e.g. every day) so they don\'t crowd the tab.</div></div>'+
+      '<div class="modal-actions">'+(existing?'<button class="btn-danger btn-sm" id="delBtn">Delete</button>':'')+
+      '<span style="flex:1"></span><button class="btn-line btn-sm" id="cancelBtn">Cancel</button><button class="btn-primary btn-sm" id="saveBtn">Save</button></div>',
+      false
+    );
+    document.getElementById('closeX').onclick = closeModal;
+    document.getElementById('cancelBtn').onclick = closeModal;
+    if(existing){ document.getElementById('delBtn').onclick = function(){
+      confirmAsync('Delete cohort "'+existing.name+'"?').then(function(ok){
+        if(ok) deleteCohort(existing.id).then(function(){ closeModal(); toast('Deleted'); });
+      });
+    }; }
+    document.getElementById('saveBtn').onclick = function(){
+      var name = document.getElementById('c_name').value.trim();
+      var stages = document.getElementById('c_stages').value.split('\n').map(function(s){ return s.trim(); }).filter(Boolean);
+      if(!name){ toast('Name is required'); return; }
+      if(!stages.length){ toast('Add at least one stage'); return; }
+      var desc = document.getElementById('c_desc').value.trim();
+      var op = existing ? updateCohort(existing.id, {name:name, description:desc, stages:stages, recOff: !document.getElementById('c_rec').checked}) : addCohort(name, desc, stages, !document.getElementById('c_rec').checked);
+      op.then(function(){ toast('Saved'); closeModal(); }).catch(function(e){ toast('Could not save'); console.error(e); });
+    };
+  }
+
+  // ---------- Team view ----------
+  function renderTeam(){
+    var chips = state.team.map(function(n){
+      return '<div class="team-chip">'+esc(n)+'<button data-remove-member="'+esc(n)+'" title="Remove">×</button></div>';
+    }).join('');
+    main().innerHTML =
+      '<div class="field" style="max-width:360px"><label>Add a team member</label>'+
+      '<div style="display:flex;gap:8px"><input type="text" id="newMember" placeholder="e.g. Emma"><button class="btn-primary btn-sm" id="addMemberBtn">Add</button></div></div>'+
+      '<div class="team-list" style="margin-top:12px">'+(chips || '<div class="subtle">No team members yet — add names so you can assign animals and tasks.</div>')+'</div>';
+    document.getElementById('addMemberBtn').onclick = function(){
+      var v = document.getElementById('newMember').value.trim();
+      if(!v) return;
+      addTeamMember(v).then(function(){ document.getElementById('newMember').value=''; });
+    };
+    document.getElementById('newMember').addEventListener('keydown', function(e){ if(e.key==='Enter') document.getElementById('addMemberBtn').click(); });
+    document.querySelectorAll('[data-remove-member]').forEach(function(b){
+      b.addEventListener('click', function(){ removeTeamMember(b.dataset.removeMember); });
+    });
+    if(state.role === 'admin'){
+      var im = document.createElement('details');
+      im.style.marginTop = '32px';
+      im.innerHTML = '<summary class="subtle" style="cursor:pointer">Import data from the old Vivarium (one-time)</summary>'+
+        '<div style="margin-top:10px"><textarea id="importText" placeholder="Paste the exported text here" style="min-height:120px;font-family:var(--font-mono);font-size:11px"></textarea>'+
+        '<button class="btn-primary btn-sm" id="importBtn" style="margin-top:8px">Import</button></div>';
+      main().appendChild(im);
+      document.getElementById('importBtn').onclick = importData;
+    }
+  }
+
+  function importData(){
+    var raw = document.getElementById('importText').value.trim();
+    if(!raw){ toast('Paste the exported text first'); return; }
+    var j; try{ j = JSON.parse(raw); }catch(e){ toast('That is not valid export text'); return; }
+    if(!j || j.format !== 'vivarium-export-1'){ toast('Not a Vivarium export'); return; }
+    var rows = [];
+    function pushAll(coll, arr){
+      (arr||[]).forEach(function(o){ var d = Object.assign({}, o), id = d.id; delete d.id; if(id) rows.push({ collection:coll, id:id, data:d }); });
+    }
+    pushAll('cohorts', j.cohorts); pushAll('animals', j.animals); pushAll('tasks', j.tasks);
+    Object.keys(j.history || {}).forEach(function(aid){ pushAll('animals/'+aid+'/history', j.history[aid]); });
+    if(j.team && j.team.length) rows.push({ collection:'team', id:'roster', data:{ names:j.team } });
+    confirmAsync('Import '+rows.length+' records ('+(j.cohorts||[]).length+' cohorts, '+(j.animals||[]).length+' animals, '+(j.tasks||[]).length+' tasks, plus notes)? Records with the same ID are overwritten.', 'Import').then(function(ok){
+      if(!ok) return;
+      toast('Importing…');
+      db.bulkUpsert(rows).then(function(){ toast('Imported '+rows.length+' records'); })
+        .catch(function(e){ console.error(e); toast('Import failed: '+(e.message||'error')); });
+    });
+  }
+
+  // ---------- nav & header wiring ----------
+  document.getElementById('tabs').addEventListener('click', function(e){
+    var btn = e.target.closest('.tab');
+    if(!btn) return;
+    state.view = btn.dataset.view;
+    render();
+  });
+  document.getElementById('primaryAction').addEventListener('click', function(){
+    if(!db){ toast('Shared storage is unavailable in this view'); return; }
+    if(state.view === 'board') openTaskForm(null);
+    else if(state.view === 'cohorts') openCohortForm(null);
+    else openAnimalForm(null);
+  });
+  document.getElementById('whoami').addEventListener('click', function(){
+    promptAsync('Your name', 'Used for assignments and log entries', state.me).then(function(v){
+      if(v === null) return;
+      state.me = v.trim(); lsSet('vivarium_name', state.me); render();
+      if(state.me && state.team.indexOf(state.me) === -1 && db){ addTeamMember(state.me); }
+    });
+  });
+
+  document.getElementById('signOut').addEventListener('click', function(){ if(sb) sb.auth.signOut(); });
+  window.addEventListener('unhandledrejection', function(e){
+    var m = (e.reason && e.reason.message) || '';
+    e.preventDefault();
+    if(/view-only/.test(m)) toast('You have view-only access');
+    else if(/row-level|permission|not allowed|42501|not found/i.test(m + ((e.reason && e.reason.code) || ''))) toast('You do not have permission to do that');
+    else { console.error(e.reason); toast('Could not save'); }
+  });
+  setUnauth(true);
+  initDb();
+  render();
+})();
+</script>
+</body>
+</html>
