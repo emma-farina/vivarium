@@ -54,7 +54,7 @@
   .pill-row{display:flex;gap:6px;flex-wrap:wrap;}
   .pill{border:1px solid var(--line);background:var(--panel);padding:5px 12px;border-radius:999px;font-size:12.5px;cursor:pointer;color:var(--muted);}
   .pill.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
-  input[type=text],input[type=date],input[type=number],input[type=email],input[type=password],select,textarea{
+  input[type=text],input[type=date],input[type=number],input[type=email],input[type=password],input[type=file],select,textarea{
     font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--panel);color:var(--ink);width:100%;
   }
   textarea{resize:vertical;min-height:60px;}
@@ -194,6 +194,7 @@
       <button class="tab" data-view="upcoming">Upcoming</button>
       <button class="tab" data-view="recordings">Recordings</button>
       <button class="tab" data-view="board">Board</button>
+      <button class="tab" data-view="files">Files</button>
       <button class="tab" data-view="team">Team</button>
     </nav>
     <div class="header-actions">
@@ -215,7 +216,7 @@
   // ---------- tiny state ----------
   var state = { view:'animals', cohorts:[], animals:[], tasks:[], team:[], me:'', dbReady:false, filterCohorts:[], sortBy:null, sortDir:1, animalSearch:'',
     filterStatus:'all', filterAction:'all', filterIncluded:'all',
-    recCohorts:[], recMonth:null, recSel:null, role:'', userEmail:'' };
+    recCohorts:[], recMonth:null, recSel:null, role:'', userEmail:'', files:[], fileType:'all', fileSearch:'' };
   var db = null;
   var unsub = [];
 
@@ -432,7 +433,7 @@
     unsub = [];
     if(db && db.close) db.close();
     db = null; currentUid = null;
-    state.cohorts = []; state.animals = []; state.tasks = []; state.team = []; state.role = '';
+    state.cohorts = []; state.animals = []; state.tasks = []; state.team = []; state.files = []; state.role = '';
   }
   function showLogin(msg, info){
     setUnauth(true);
@@ -540,6 +541,11 @@
 
     unsub.push(db.collection('tasks').orderBy('createdAt','desc').onSnapshot(function(snap){
       state.tasks = snap.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); });
+      render();
+    }, function(e){ console.error(e); }));
+
+    unsub.push(db.collection('files').orderBy('createdAt','desc').onSnapshot(function(snap){
+      state.files = snap.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); });
       render();
     }, function(e){ console.error(e); }));
 
@@ -738,13 +744,14 @@
     });
     var primary = document.getElementById('primaryAction');
     primary.style.display = (state.view === 'team' || state.view === 'upcoming' || state.view === 'recordings' || state.role === 'viewer' || (state.view === 'cohorts' && state.role !== 'admin')) ? 'none' : '';
-    primary.textContent = state.view === 'board' ? '+ New task' : state.view === 'cohorts' ? '+ New cohort' : '+ New animal';
+    primary.textContent = state.view === 'board' ? '+ New task' : state.view === 'cohorts' ? '+ New cohort' : state.view === 'files' ? '+ Upload file' : '+ New animal';
     document.getElementById('whoami').textContent = state.me ? state.me : 'Set name';
 
     if(!db) return;
     if(state.view === 'animals') renderAnimals();
     else if(state.view === 'upcoming') renderUpcoming();
     else if(state.view === 'recordings') renderRecordings();
+    else if(state.view === 'files') renderFiles();
     else if(state.view === 'board') renderBoard();
     else if(state.view === 'cohorts') renderCohorts();
     else renderTeam();
@@ -1857,6 +1864,132 @@
     });
   }
 
+  // ---------- Files view ----------
+  // Files live in a private Supabase Storage bucket; a small record per file
+  // (name, type, size, who uploaded it) lives in the "files" collection.
+  var FILE_BUCKET = 'lab-files';
+  var FILE_TYPES = [['protocol','Protocol'],['data','Data'],['notes','Experiment notes']];
+  var MAX_FILE_BYTES = 50 * 1024 * 1024;
+  function fileTypeLabel(t){ var f = FILE_TYPES.filter(function(x){ return x[0]===t; })[0]; return f ? f[1] : (t || '—'); }
+  function fmtBytes(n){
+    if(n == null) return '—';
+    if(n < 1024) return n+' B';
+    if(n < 1024*1024) return (n/1024).toFixed(0)+' KB';
+    return (n/1024/1024).toFixed(1)+' MB';
+  }
+  function canDeleteFile(f){ return state.role === 'admin' || (state.role === 'editor' && f.uploaderUid === currentUid); }
+  function safeFileName(n){ return String(n).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(-120) || 'file'; }
+  function randId(){ return Math.random().toString(36).slice(2, 10); }
+
+  function renderFiles(){
+    var q = state.fileSearch.trim().toLowerCase();
+    var list = state.files.filter(function(f){
+      if(state.fileType !== 'all' && f.type !== state.fileType) return false;
+      if(q && (String(f.name||'').toLowerCase().indexOf(q) === -1 && String(f.description||'').toLowerCase().indexOf(q) === -1)) return false;
+      return true;
+    }).sort(function(a, b){ return String(b.createdAt||'').localeCompare(String(a.createdAt||'')); });
+    var hadFocus = document.getElementById('fileSearch') === document.activeElement;
+    var caret = hadFocus ? document.getElementById('fileSearch').selectionStart : null;
+
+    var pills = '<button class="pill'+(state.fileType==='all'?' active':'')+'" data-file-type="all">All</button>' +
+      FILE_TYPES.map(function(t){ return '<button class="pill'+(state.fileType===t[0]?' active':'')+'" data-file-type="'+t[0]+'">'+t[1]+'</button>'; }).join('');
+    var tools = '<div class="toolbar"><div class="pill-row">'+pills+'</div>'+
+      '<input type="text" id="fileSearch" placeholder="Search files…" value="'+esc(state.fileSearch)+'" style="max-width:220px;margin-left:auto"></div>';
+
+    if(!list.length){
+      main().innerHTML = tools + '<div class="empty"><h3>'+(state.files.length ? 'No matching files' : 'No files yet')+'</h3>'+
+        '<p>'+(state.files.length ? 'Try another type or search.' : (state.role === 'viewer' ? 'Nothing has been uploaded yet.' : 'Upload protocols, data and experiment notes here so the whole lab can find them.'))+'</p></div>';
+    } else {
+      var rows = list.map(function(f){
+        return '<tr data-file="'+f.id+'">'+
+          '<td><a href="#" data-open-file="'+f.id+'" style="font-weight:500">'+esc(f.name)+'</a>'+(f.description ? '<div class="subtle">'+esc(f.description)+'</div>' : '')+'</td>'+
+          '<td><span class="badge badge-waiting">'+esc(fileTypeLabel(f.type))+'</span></td>'+
+          '<td class="mono subtle">'+fmtBytes(f.size)+'</td>'+
+          '<td>'+esc(f.uploaderName || f.uploaderEmail || '—')+'</td>'+
+          '<td class="mono subtle">'+fmtDate(f.createdAt ? f.createdAt.slice(0,10) : '')+'</td>'+
+          '<td style="white-space:nowrap"><button class="btn-ghost btn-sm" data-dl-file="'+f.id+'">Download</button>'+
+            (canDeleteFile(f) ? ' <button class="btn-ghost btn-sm" data-del-file="'+f.id+'" style="color:var(--danger)">Delete</button>' : '')+'</td>'+
+          '</tr>';
+      }).join('');
+      main().innerHTML = tools + '<table><thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Uploaded by</th><th>Date</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>';
+    }
+    document.querySelectorAll('[data-file-type]').forEach(function(b){
+      b.addEventListener('click', function(){ state.fileType = b.dataset.fileType; renderFiles(); });
+    });
+    var se = document.getElementById('fileSearch');
+    se.addEventListener('input', function(){ state.fileSearch = se.value; renderFiles(); });
+    if(hadFocus){ se.focus(); if(caret != null) se.setSelectionRange(caret, caret); }
+    function fileById(id){ return state.files.find(function(x){ return x.id === id; }); }
+    document.querySelectorAll('tr[data-file] td').forEach(function(td){ td.style.cursor = 'default'; });
+    document.querySelectorAll('[data-open-file]').forEach(function(a){
+      a.addEventListener('click', function(e){ e.preventDefault(); var f = fileById(a.dataset.openFile); if(f) fetchFile(f, false); });
+    });
+    document.querySelectorAll('[data-dl-file]').forEach(function(b){
+      b.addEventListener('click', function(){ var f = fileById(b.dataset.dlFile); if(f) fetchFile(f, true); });
+    });
+    document.querySelectorAll('[data-del-file]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var f = fileById(b.dataset.delFile); if(!f) return;
+        confirmAsync('Delete "'+f.name+'"? This cannot be undone.').then(function(ok){
+          if(!ok) return;
+          sb.storage.from(FILE_BUCKET).remove([f.path]).then(function(r){
+            if(r.error) throw r.error;
+            if(!r.data || !r.data.length) throw new Error('not allowed');
+            return db.doc('files/'+f.id).delete();
+          }).then(function(){ toast('Deleted'); })
+            .catch(function(e){ console.error(e); toast('Could not delete — only admins and the uploader can'); });
+        });
+      });
+    });
+  }
+
+  function fetchFile(f, download){
+    sb.storage.from(FILE_BUCKET).createSignedUrl(f.path, 120, download ? { download: f.name } : undefined).then(function(r){
+      if(r.error || !r.data){ toast('Could not open the file'); return; }
+      var a = document.createElement('a');
+      a.href = r.data.signedUrl; a.target = '_blank'; a.rel = 'noopener';
+      if(download) a.download = f.name;
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+  }
+
+  function openUploadForm(){
+    openModal(
+      '<button class="modal-close" id="closeX">×</button>'+
+      '<h2>Upload a file</h2>'+
+      '<div class="field"><label>File (max 50 MB)</label><input type="file" id="u_file"></div>'+
+      '<div class="field"><label>Type</label><select id="u_type">'+
+        FILE_TYPES.map(function(t){ return '<option value="'+t[0]+'"'+(state.fileType===t[0]?' selected':'')+'>'+t[1]+'</option>'; }).join('')+
+      '</select></div>'+
+      '<div class="field"><label>Description (optional)</label><input type="text" id="u_desc" placeholder="e.g. Perfusion protocol v3, updated Dec 2026"></div>'+
+      '<div class="login-msg" id="u_msg"></div>'+
+      '<div class="modal-actions"><button class="btn-line btn-sm" id="cancelBtn">Cancel</button><button class="btn-primary btn-sm" id="uploadBtn">Upload</button></div>',
+      false
+    );
+    document.getElementById('closeX').onclick = closeModal;
+    document.getElementById('cancelBtn').onclick = closeModal;
+    var msg = document.getElementById('u_msg');
+    document.getElementById('uploadBtn').onclick = function(){
+      var file = document.getElementById('u_file').files[0];
+      if(!file){ msg.textContent = 'Choose a file first.'; return; }
+      if(file.size > MAX_FILE_BYTES){ msg.textContent = 'That file is over 50 MB.'; return; }
+      var type = document.getElementById('u_type').value;
+      var desc = document.getElementById('u_desc').value.trim();
+      var path = currentUid + '/' + Date.now().toString(36) + randId() + '-' + safeFileName(file.name);
+      var btn = document.getElementById('uploadBtn');
+      btn.disabled = true; msg.className = 'login-msg info'; msg.textContent = 'Uploading…';
+      sb.storage.from(FILE_BUCKET).upload(path, file, { contentType: file.type || 'application/octet-stream', upsert:false }).then(function(r){
+        if(r.error) throw r.error;
+        return db.collection('files').add({
+          name: file.name, type: type, description: desc, size: file.size, mime: file.type || '', path: path,
+          uploaderUid: currentUid, uploaderEmail: state.userEmail, uploaderName: state.me || state.userEmail,
+          createdAt: new Date().toISOString()
+        }).catch(function(err){ sb.storage.from(FILE_BUCKET).remove([path]); throw err; });
+      }).then(function(){ toast('Uploaded'); closeModal(); })
+        .catch(function(e){ console.error(e); btn.disabled = false; msg.className = 'login-msg'; msg.textContent = 'Upload failed: ' + (e.message || 'error'); });
+    };
+  }
+
   // ---------- nav & header wiring ----------
   document.getElementById('tabs').addEventListener('click', function(e){
     var btn = e.target.closest('.tab');
@@ -1868,6 +2001,7 @@
     if(!db){ toast('Shared storage is unavailable in this view'); return; }
     if(state.view === 'board') openTaskForm(null);
     else if(state.view === 'cohorts') openCohortForm(null);
+    else if(state.view === 'files') openUploadForm();
     else openAnimalForm(null);
   });
   document.getElementById('whoami').addEventListener('click', function(){
